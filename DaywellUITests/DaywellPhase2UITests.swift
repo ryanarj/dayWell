@@ -1,0 +1,154 @@
+import XCTest
+
+@MainActor
+final class DaywellPhase2UITests: XCTestCase {
+    func testDWENERGY001To004AndDWTODAY001To002EnergyCheckInAndHistory() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
+        app.launch()
+
+        // DW-TODAY-001 Subtext
+        XCTAssertTrue(app.staticTexts["Let's make today manageable."].waitForExistence(timeout: 5))
+
+        // DW-TODAY-002 Invite state
+        let energyCardPrompt = app.staticTexts["How much room do you have today?"]
+        XCTAssertTrue(energyCardPrompt.exists)
+        energyCardPrompt.tap()
+
+        // DW-ENERGY-001..003 Select level 4 and add note
+        let level4Button = app.buttons["Energy 4 of 5, Good"]
+        XCTAssertTrue(level4Button.waitForExistence(timeout: 3))
+        level4Button.tap()
+
+        let noteField = app.textFields["Energy note field"]
+        if noteField.exists {
+            noteField.tap()
+            noteField.typeText("Feeling steady")
+        }
+
+        let saveButton = app.buttons["Save energy"]
+        XCTAssertTrue(saveButton.exists)
+        saveButton.tap()
+
+        // DW-TODAY-002 Recorded state on Today screen
+        XCTAssertTrue(app.staticTexts["4 / 5"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["A good amount of room today."].exists)
+
+        // DW-ENERGY-004 Open energy sheet and view history
+        app.staticTexts["4 / 5"].tap()
+        let historyHeader = app.staticTexts["Personal energy history"]
+        XCTAssertTrue(historyHeader.waitForExistence(timeout: 3))
+    }
+
+    func testDWTODAY003To005And007QuickAddProgressRingAndGentleDay() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
+        app.launch()
+
+        // DW-TODAY-003 Empty state & DW-TODAY-004 Progress ring
+        XCTAssertTrue(app.staticTexts["Nothing planned. That's allowed."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["0 of 0 done"].exists)
+
+        // DW-TODAY-005 Quick add Essential task
+        let quickAdd = app.buttons["Quick add task"]
+        XCTAssertTrue(quickAdd.exists)
+        quickAdd.tap()
+
+        let titleField = app.textFields["Quick add title field"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 3))
+        titleField.typeText("Take morning meds")
+
+        app.buttons["Priority option Essential"].tap()
+        app.buttons["Add to today"].tap()
+
+        XCTAssertTrue(app.staticTexts["Take morning meds"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["0 of 1 done"].exists)
+
+        // Quick add Optional task
+        quickAdd.tap()
+        XCTAssertTrue(titleField.waitForExistence(timeout: 3))
+        titleField.typeText("Water plants")
+        app.buttons["Add to today"].tap()
+
+        XCTAssertTrue(app.staticTexts["Water plants"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["0 of 2 done"].exists)
+
+        // DW-TODAY-007 Gentle Day mode hides Optional and Can-wait tasks
+        let gentleDayToggle = app.buttons["Gentle Day toggle"]
+        XCTAssertTrue(gentleDayToggle.exists)
+        gentleDayToggle.tap()
+
+        XCTAssertTrue(app.staticTexts["Take morning meds"].exists)
+        XCTAssertFalse(app.staticTexts["Water plants"].exists)
+
+        // Turn Gentle Day off -> Optional task reappears
+        gentleDayToggle.tap()
+        XCTAssertTrue(app.staticTexts["Water plants"].waitForExistence(timeout: 2))
+
+        // DW-TASK-004 Complete task updates progress ring
+        let completeMeds = app.buttons["Complete Take morning meds"]
+        XCTAssertTrue(completeMeds.exists)
+        completeMeds.tap()
+
+        XCTAssertTrue(app.staticTexts["1 of 2 done"].waitForExistence(timeout: 3))
+    }
+
+    func testDWTODAY006BringForwardBannerMovesEarlierTasks() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory", "--uitesting-seed-earlier-task"]
+        app.launch()
+
+        let bannerText = app.staticTexts["Bring 1 unfinished task to today?"]
+        XCTAssertTrue(bannerText.waitForExistence(timeout: 5))
+
+        let bringButton = app.buttons["Bring to today"]
+        XCTAssertTrue(bringButton.exists)
+        bringButton.tap()
+
+        XCTAssertFalse(bannerText.exists)
+        XCTAssertTrue(app.staticTexts["Call pharmacy"].waitForExistence(timeout: 3))
+    }
+
+    func testDWTASK001To006TasksScreenCreateEditAndRemoveWithConfirmation() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
+        app.launch()
+
+        let tasksTab = app.tabBars.firstMatch.buttons["Tasks tab"]
+        XCTAssertTrue(tasksTab.waitForExistence(timeout: 5))
+        tasksTab.tap()
+
+        let addTaskButton = app.buttons["Add task"]
+        XCTAssertTrue(addTaskButton.waitForExistence(timeout: 3))
+        addTaskButton.tap()
+
+        // DW-TASK-001 Empty title hint & disabled save
+        XCTAssertTrue(app.staticTexts["Let's add a short title first."].waitForExistence(timeout: 3))
+        let saveTaskButton = app.buttons["Save task"]
+        XCTAssertFalse(saveTaskButton.isEnabled)
+
+        let titleField = app.textFields["Task title field"]
+        titleField.tap()
+        titleField.typeText("Pack clinic bag")
+
+        XCTAssertTrue(saveTaskButton.isEnabled)
+        saveTaskButton.tap()
+
+        XCTAssertTrue(app.staticTexts["Pack clinic bag"].waitForExistence(timeout: 3))
+
+        // DW-TASK-003 Edit task
+        app.staticTexts["Pack clinic bag"].tap()
+        let editTitleField = app.textFields["Task title field"]
+        XCTAssertTrue(editTitleField.waitForExistence(timeout: 3))
+
+        // DW-TASK-005 Delete confirmation inside task editor or row
+        let removeButton = app.buttons["Remove task button"]
+        XCTAssertTrue(removeButton.exists)
+        removeButton.tap()
+
+        XCTAssertTrue(app.staticTexts["Remove this task? You can't undo this."].waitForExistence(timeout: 3))
+        app.buttons["Confirm remove task"].tap()
+
+        XCTAssertFalse(app.staticTexts["Pack clinic bag"].waitForExistence(timeout: 2))
+    }
+}

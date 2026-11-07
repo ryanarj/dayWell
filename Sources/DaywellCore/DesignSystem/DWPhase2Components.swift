@@ -388,37 +388,45 @@ public struct TaskRow: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(isCompleted ? "Mark \(title) incomplete" : "Complete \(title)")
+            .accessibilityAction(named: isCompleted ? "Mark incomplete" : "Complete") {
+                onToggleComplete()
+            }
+            .modifier(
+                OptionalTaskRowActionsModifier(
+                    onEdit: onEdit,
+                    onMoveToTomorrow: onMoveToTomorrow,
+                    onRequestRemove: onRequestRemove
+                )
+            )
             .sensoryFeedback(.success, trigger: isCompleted) { _, newValue in
                 newValue == true
             }
 
             VStack(alignment: .leading, spacing: DWSpacing.xs) {
-                Button {
-                    onEdit?()
-                } label: {
-                    VStack(alignment: .leading, spacing: DWSpacing.xxs) {
-                        Text(title)
-                            .font(.dwHeadline)
-                            .foregroundStyle(isCompleted ? Color.dwInkSoft : Color.dwInk)
-                            .strikethrough(isCompleted, color: Color.dwInkSoft)
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                    Text(title)
+                        .font(.dwHeadline)
+                        .foregroundStyle(isCompleted ? Color.dwInkSoft : Color.dwInk)
+                        .strikethrough(isCompleted, color: Color.dwInkSoft)
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                        if let notes, !notes.isEmpty {
-                            Text(notes)
-                                .font(.dwBody)
-                                .foregroundStyle(Color.dwInkSoft)
-                                .lineLimit(2)
-                        }
+                    if let notes, !notes.isEmpty {
+                        Text(notes)
+                            .font(.dwBody)
+                            .foregroundStyle(Color.dwInkSoft)
+                            .lineLimit(2)
+                    }
 
-                        if let statusCaption {
-                            Text(statusCaption)
-                                .font(.dwCaption)
-                                .foregroundStyle(Color.dwInkSoft)
-                        }
+                    if let statusCaption {
+                        Text(statusCaption)
+                            .font(.dwCaption)
+                            .foregroundStyle(Color.dwInkSoft)
                     }
                 }
-                .buttonStyle(.plain)
-                .disabled(onEdit == nil)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    onEdit?()
+                }
 
                 if dynamicTypeSize.isAccessibilitySize {
                     VStack(alignment: .leading, spacing: DWSpacing.xs) {
@@ -443,17 +451,6 @@ public struct TaskRow: View {
                 .stroke(Color.dwHairline, lineWidth: 1)
         )
         .opacity(isCompleted ? 0.72 : 1.0)
-        .accessibilityElement(children: .contain)
-        .accessibilityAction(named: isCompleted ? "Mark incomplete" : "Complete") {
-            onToggleComplete()
-        }
-        .modifier(
-            OptionalTaskRowActionsModifier(
-                onEdit: onEdit,
-                onMoveToTomorrow: onMoveToTomorrow,
-                onRequestRemove: onRequestRemove
-            )
-        )
     }
 }
 
