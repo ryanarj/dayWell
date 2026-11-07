@@ -63,12 +63,12 @@ public struct EnergyHistoryDay: Equatable, Sendable, Identifiable {
 public final class EnergyService {
     private let repository: any EnergyRepositoryProtocol
     private let calendar: Calendar
-    private let now: @Sendable () -> Date
+    private let now: () -> Date
 
     public init(
         repository: any EnergyRepositoryProtocol,
         calendar: Calendar = .current,
-        now: @escaping @Sendable () -> Date = { Date() }
+        now: @escaping () -> Date = { Date() }
     ) {
         self.repository = repository
         self.calendar = calendar
