@@ -104,4 +104,18 @@ struct DesignSystemTests {
         #expect(badge.priority.displayTitle == "Essential")
         _ = (card, button, empty)
     }
+
+    @Test("DW-FND-006 GentleBanner instantiates cleanly with title, message, primary action, and dismiss action")
+    @MainActor
+    func gentleBannerInstantiates() {
+        let banner = GentleBanner(
+            symbolName: "book.closed",
+            title: "A moment to reflect?",
+            message: "Only if you want a quiet moment with today.",
+            actionTitle: "Reflect",
+            onAction: {},
+            onDismiss: {}
+        )
+        #expect(banner.title == "A moment to reflect?")
+    }
 }
