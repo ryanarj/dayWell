@@ -98,4 +98,34 @@ struct SchemaMigrationTests {
         let remainingBytes = try Data(contentsOf: storeURL)
         #expect(remainingBytes == corruptBytes)
     }
+
+    @Test("DW-FND-004 Migrates DaywellSchemaV1 to DaywellSchemaV1_1 preserving data and defaulting new settings")
+    @MainActor
+    func migratesSchemaV1ToV1_1() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "DaywellMigrationV1_1Test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let day = try LocalDay(isoString: "2026-11-07")
+
+        try MigrationTestHarness.seedAndReopen(
+            storeDirectory: tempDir,
+            fromSchema: DaywellSchemaV1.self,
+            toSchema: DaywellSchemaV1_1.self,
+            migrationPlan: DaywellMigrationPlan.self,
+            seed: { context in
+                let settings = DaywellSchemaV1.AppSettings(gentleDayFor: day)
+                context.insert(settings)
+                try context.save()
+            },
+            verify: { context in
+                let settingsList = try context.fetch(FetchDescriptor<DaywellSchemaV1_1.AppSettings>())
+                #expect(settingsList.count == 1)
+                let migrated = try #require(settingsList.first)
+                #expect(migrated.gentleLocalDay == day)
+                #expect(migrated.effortBudgetHintEnabled == true)
+                #expect(migrated.bringForwardDismissedLocalDay == nil)
+            }
+        )
+    }
 }
