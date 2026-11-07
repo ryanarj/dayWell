@@ -32,8 +32,8 @@ flowchart LR
 | Phase | Theme | Estimate | Status |
 | --- | --- | --- | --- |
 | 0 | Docs and repo setup | ½ day | ✅ Done |
-| 1 | Foundation | Week 1 | ⏳ Next |
-| 2 | Core: Today, Energy, Tasks | Week 2 | — |
+| 1 | Foundation | Week 1 | ✅ Done |
+| 2 | Core: Today, Energy, Tasks | Week 2 | ⏳ Next |
 | 3 | Prepare and Reflect | Week 3 | — |
 | 4 | Reminders, Routines, Helpers | Week 4 | — |
 | 5 | System integrations | Week 5 | — |

@@ -1,0 +1,102 @@
+name: Daywell
+options:
+  bundleIdPrefix: app.daywell
+  deploymentTarget:
+    iOS: "18.0"
+  xcodeVersion: "16.0"
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    SWIFT_TREAT_WARNINGS_AS_ERRORS: YES
+    GCC_TREAT_WARNINGS_AS_ERRORS: YES
+    TARGETED_DEVICE_FAMILY: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    CODE_SIGN_STYLE: Automatic
+    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "1.0.0"
+
+packages:
+  DaywellCore:
+    path: .
+
+targets:
+  Daywell:
+    type: application
+    platform: iOS
+    sources:
+      - path: Daywell
+    dependencies:
+      - package: DaywellCore
+      - target: DaywellWidgets
+        embed: true
+    info:
+      path: Daywell/Info.plist
+      properties:
+        CFBundleDisplayName: Daywell
+        UILaunchScreen:
+          UIColorName: ""
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.daywell.Daywell
+        GENERATE_INFOPLIST_FILE: NO
+
+  DaywellWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: DaywellWidgets
+    dependencies:
+      - package: DaywellCore
+    info:
+      path: DaywellWidgets/Info.plist
+      properties:
+        CFBundleDisplayName: DaywellWidgets
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.daywell.Daywell.Widgets
+        GENERATE_INFOPLIST_FILE: NO
+        SKIP_INSTALL: YES
+
+  DaywellUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: DaywellUITests
+    dependencies:
+      - target: Daywell
+    info:
+      path: DaywellUITests/Info.plist
+      properties:
+        CFBundleName: DaywellUITests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.daywell.DaywellUITests
+        GENERATE_INFOPLIST_FILE: NO
+        TEST_TARGET_NAME: Daywell
+
+schemes:
+  Daywell:
+    build:
+      targets:
+        Daywell: all
+        DaywellWidgets: all
+        DaywellUITests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - DaywellUITests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
