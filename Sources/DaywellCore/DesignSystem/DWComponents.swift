@@ -1,0 +1,274 @@
+import SwiftUI
+
+public enum DWPriorityStyle: String, CaseIterable, Sendable {
+    case essential
+    case optional
+    case canWait
+
+    public var displayTitle: String {
+        switch self {
+        case .essential: "Essential"
+        case .optional: "Optional"
+        case .canWait: "Can wait"
+        }
+    }
+
+    public var accentColor: Color {
+        switch self {
+        case .essential: .dwClay
+        case .optional: .dwSage
+        case .canWait: .dwLavender
+        }
+    }
+}
+
+public struct DWCard<Content: View>: View {
+    @Environment(\.colorScheme) private var colorScheme
+    public let title: String?
+    public let subtitle: String?
+    private let content: Content
+
+    public init(
+        title: String? = nil,
+        subtitle: String? = nil,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.title = title
+        self.subtitle = subtitle
+        self.content = content()
+    }
+
+    public var body: some View {
+        let shape = RoundedRectangle(cornerRadius: DWRadius.card, style: .continuous)
+        VStack(alignment: .leading, spacing: DWSpacing.md) {
+            if title != nil || subtitle != nil {
+                VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                    if let title {
+                        Text(title)
+                            .font(.dwTitle)
+                            .foregroundStyle(Color.dwInk)
+                    }
+                    if let subtitle {
+                        Text(subtitle)
+                            .font(.dwCaption)
+                            .foregroundStyle(Color.dwInkSoft)
+                    }
+                }
+            }
+            content
+        }
+        .padding(DWSpacing.cardPadding)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.dwSurface, in: shape)
+        .overlay(shape.stroke(Color.dwHairline, lineWidth: 1))
+        .shadow(
+            color: colorScheme == .light ? Color.black.opacity(0.06) : Color.clear,
+            radius: 16,
+            y: 8
+        )
+    }
+}
+
+public enum DWButtonStyleKind: Sendable {
+    case primary
+    case secondary
+    case quiet
+}
+
+public struct DWButton: View {
+    @Environment(\.colorScheme) private var colorScheme
+    public let title: String
+    public let systemImage: String?
+    public let style: DWButtonStyleKind
+    private let action: () -> Void
+
+    public init(
+        _ title: String,
+        systemImage: String? = nil,
+        style: DWButtonStyleKind = .primary,
+        action: @escaping () -> Void
+    ) {
+        self.title = title
+        self.systemImage = systemImage
+        self.style = style
+        self.action = action
+    }
+
+    public var body: some View {
+        Button(action: action) {
+            HStack(spacing: DWSpacing.xs) {
+                if let systemImage {
+                    Image(systemName: systemImage)
+                        .symbolRenderingMode(.hierarchical)
+                }
+                Text(title)
+                    .font(.dwHeadline)
+            }
+            .padding(.horizontal, DWSpacing.lg)
+            .padding(.vertical, DWSpacing.sm)
+            .frame(minWidth: 44, minHeight: 44)
+            .foregroundStyle(foregroundColor)
+            .background(
+                backgroundColor,
+                in: RoundedRectangle(cornerRadius: DWRadius.control, style: .continuous)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: DWRadius.control, style: .continuous)
+                    .stroke(borderColor, lineWidth: 1)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(title)
+    }
+
+    private var foregroundColor: Color {
+        switch style {
+        case .primary:
+            colorScheme == .dark ? .dwCanvas : .dwSurface
+        case .secondary:
+            .dwInk
+        case .quiet:
+            .dwSageDeep
+        }
+    }
+
+    private var backgroundColor: Color {
+        switch style {
+        case .primary:
+            .dwSageDeep
+        case .secondary:
+            .dwSurfaceMuted
+        case .quiet:
+            .clear
+        }
+    }
+
+    private var borderColor: Color {
+        switch style {
+        case .primary, .quiet:
+            .clear
+        case .secondary:
+            .dwHairline
+        }
+    }
+}
+
+public struct PriorityBadge: View {
+    public let priority: DWPriorityStyle
+
+    public init(priority: DWPriorityStyle) {
+        self.priority = priority
+    }
+
+    public var body: some View {
+        HStack(spacing: DWSpacing.xs) {
+            Circle()
+                .fill(priority.accentColor)
+                .frame(width: 8, height: 8)
+            Text(priority.displayTitle)
+                .font(.dwCaption)
+                .foregroundStyle(Color.dwInk)
+        }
+        .padding(.horizontal, DWSpacing.sm)
+        .padding(.vertical, DWSpacing.xxs + 2)
+        .background(priority.accentColor.opacity(0.18), in: Capsule())
+        .overlay(Capsule().stroke(priority.accentColor.opacity(0.45), lineWidth: 1))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Priority: \(priority.displayTitle)")
+    }
+}
+
+public struct EmptyState: View {
+    public let symbolName: String
+    public let title: String
+    public let message: String
+    public let actionTitle: String?
+    private let action: (() -> Void)?
+
+    public init(
+        symbolName: String,
+        title: String,
+        message: String,
+        actionTitle: String? = nil,
+        action: (() -> Void)? = nil
+    ) {
+        self.symbolName = symbolName
+        self.title = title
+        self.message = message
+        self.actionTitle = actionTitle
+        self.action = action
+    }
+
+    public var body: some View {
+        VStack(spacing: DWSpacing.md) {
+            Image(systemName: symbolName)
+                .font(.system(size: 36, weight: .regular))
+                .symbolRenderingMode(.hierarchical)
+                .foregroundStyle(Color.dwSageDeep)
+                .accessibilityHidden(true)
+
+            VStack(spacing: DWSpacing.xs) {
+                Text(title)
+                    .font(.dwTitle)
+                    .foregroundStyle(Color.dwInk)
+                    .multilineTextAlignment(.center)
+
+                Text(message)
+                    .font(.dwBody)
+                    .foregroundStyle(Color.dwInkSoft)
+                    .multilineTextAlignment(.center)
+            }
+
+            if let actionTitle, let action {
+                DWButton(actionTitle, style: .secondary, action: action)
+                    .padding(.top, DWSpacing.xs)
+            }
+        }
+        .padding(DWSpacing.xl)
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+    }
+}
+
+#Preview("DWCard") {
+    ZStack {
+        Color.dwCanvas.ignoresSafeArea()
+        DWCard(title: "Your energy today", subtitle: "A little room for a few things.") {
+            Text("3 / 5")
+                .font(.dwNumeral)
+                .foregroundStyle(Color.dwInk)
+        }
+        .padding(DWSpacing.screenMargin)
+    }
+}
+
+#Preview("DWButton") {
+    VStack(spacing: DWSpacing.md) {
+        DWButton("Add a task", systemImage: "plus", style: .primary) {}
+        DWButton("Move to tomorrow", style: .secondary) {}
+        DWButton("Not right now", style: .quiet) {}
+    }
+    .padding()
+    .background(Color.dwCanvas)
+}
+
+#Preview("PriorityBadge") {
+    HStack(spacing: DWSpacing.sm) {
+        PriorityBadge(priority: .essential)
+        PriorityBadge(priority: .optional)
+        PriorityBadge(priority: .canWait)
+    }
+    .padding()
+    .background(Color.dwCanvas)
+}
+
+#Preview("EmptyState") {
+    EmptyState(
+        symbolName: "sun.horizon",
+        title: "Nothing planned.",
+        message: "That's allowed.",
+        actionTitle: "Add a task",
+        action: {}
+    )
+    .background(Color.dwCanvas)
+}
