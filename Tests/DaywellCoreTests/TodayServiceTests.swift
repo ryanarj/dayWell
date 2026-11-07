@@ -1,0 +1,235 @@
+import Foundation
+import SwiftData
+import Testing
+@testable import DaywellCore
+
+@Suite("DW-TODAY-001..007 Today service")
+struct TodayServiceTests {
+    @Test("DW-TODAY-001 Greeting matches local time boundaries (05:00, 11:59, 12:00, 16:59, 17:00, 04:59) and subtext")
+    func greetingBoundaries() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+
+        func makeDate(hour: Int, minute: Int) throws -> Date {
+            try #require(
+                calendar.date(
+                    from: DateComponents(year: 2026, month: 11, day: 7, hour: hour, minute: minute)
+                )
+            )
+        }
+
+        let at0459 = TodayGreeting.resolve(for: try makeDate(hour: 4, minute: 59), calendar: calendar)
+        #expect(at0459.title == "Good evening.")
+        #expect(at0459.subtext == "Let's make today manageable.")
+
+        let at0500 = TodayGreeting.resolve(for: try makeDate(hour: 5, minute: 0), calendar: calendar)
+        #expect(at0500.title == "Good morning.")
+
+        let at1159 = TodayGreeting.resolve(for: try makeDate(hour: 11, minute: 59), calendar: calendar)
+        #expect(at1159.title == "Good morning.")
+
+        let at1200 = TodayGreeting.resolve(for: try makeDate(hour: 12, minute: 0), calendar: calendar)
+        #expect(at1200.title == "Good afternoon.")
+
+        let at1659 = TodayGreeting.resolve(for: try makeDate(hour: 16, minute: 59), calendar: calendar)
+        #expect(at1659.title == "Good afternoon.")
+
+        let at1700 = TodayGreeting.resolve(for: try makeDate(hour: 17, minute: 0), calendar: calendar)
+        #expect(at1700.title == "Good evening.")
+    }
+
+    @Test("DW-TODAY-002 Energy card shows invite prompt when unset and numeral, label, and supportive copy when set")
+    @MainActor
+    func energyCardStateUnsetAndSet() throws {
+        let container = try DaywellStore.make(inMemory: true)
+        let today = try LocalDay(isoString: "2026-11-07")
+        let energyRepo = SwiftDataEnergyRepository(context: container.mainContext)
+        let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
+        let settingsRepo = SwiftDataSettingsRepository(context: container.mainContext)
+        let service = TodayService(
+            energyRepository: energyRepo,
+            taskRepository: taskRepo,
+            settingsRepository: settingsRepo
+        )
+
+        let unsetSnapshot = try service.snapshot(on: today)
+        #expect(unsetSnapshot.energyCard == .checkInPrompt(title: "How much room do you have today?"))
+
+        _ = try energyRepo.upsert(day: today, level: 3, note: "Quiet morning", updatedAt: Date())
+        let setSnapshot = try service.snapshot(on: today)
+        #expect(
+            setSnapshot.energyCard == .recorded(
+                level: 3,
+                numeralText: "3 / 5",
+                label: "Some",
+                supportiveLine: "A little room for a few things.",
+                note: "Quiet morning"
+            )
+        )
+    }
+
+    @Test("DW-TODAY-003 & DW-TODAY-004 Today's priorities group by priority with empty state and gentle progress ring")
+    @MainActor
+    func prioritiesAndGentleProgressRing() throws {
+        let container = try DaywellStore.make(inMemory: true)
+        let today = try LocalDay(isoString: "2026-11-07")
+        let energyRepo = SwiftDataEnergyRepository(context: container.mainContext)
+        let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
+        let settingsRepo = SwiftDataSettingsRepository(context: container.mainContext)
+        let taskService = TaskService(
+            taskRepository: taskRepo,
+            energyRepository: energyRepo,
+            settingsRepository: settingsRepo
+        )
+        let todayService = TodayService(
+            energyRepository: energyRepo,
+            taskRepository: taskRepo,
+            settingsRepository: settingsRepo
+        )
+
+        let emptySnapshot = try todayService.snapshot(on: today)
+        #expect(emptySnapshot.priorities.isEmpty)
+        #expect(emptySnapshot.emptyStateTitle == "Nothing planned.")
+        #expect(emptySnapshot.emptyStateMessage == "That's allowed.")
+        #expect(emptySnapshot.progress.summaryText == "0 of 0 done")
+
+        let t1 = try taskService.createTask(title: "Rest after lunch", priority: .optional, scheduledDay: today)
+        let t2 = try taskService.createTask(title: "Take morning meds", priority: .essential, scheduledDay: today)
+        let t3 = try taskService.createTask(title: "Water fern", priority: .canWait, scheduledDay: today)
+        _ = try taskService.setCompleted(id: t1.id, isCompleted: true)
+
+        let populated = try todayService.snapshot(on: today)
+        #expect(populated.priorities.allTasks.map(\.task.id) == [t2.id, t3.id])
+        #expect(populated.progress.completedCount == 1)
+        #expect(populated.progress.totalCount == 3)
+        #expect(populated.progress.summaryText == "1 of 3 done")
+        #expect(!populated.progress.summaryText.contains("%"))
+        #expect(!populated.progress.summaryText.lowercased().contains("streak"))
+    }
+
+    @Test("DW-TODAY-005 Quick add creates a task scheduled for today with default effort")
+    @MainActor
+    func quickAddSchedulesTaskForToday() throws {
+        let container = try DaywellStore.make(inMemory: true)
+        let today = try LocalDay(isoString: "2026-11-07")
+        let energyRepo = SwiftDataEnergyRepository(context: container.mainContext)
+        let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
+        let settingsRepo = SwiftDataSettingsRepository(context: container.mainContext)
+        let todayService = TodayService(
+            energyRepository: energyRepo,
+            taskRepository: taskRepo,
+            settingsRepository: settingsRepo
+        )
+
+        let created = try todayService.quickAddTask(
+            title: "Drink a glass of water",
+            priority: .essential,
+            on: today
+        )
+        #expect(created.title == "Drink a glass of water")
+        #expect(created.priority == .essential)
+        #expect(created.scheduledDay == today)
+        #expect(created.effort == 2)
+    }
+
+    @Test("DW-TODAY-006 Bring forward moves earlier incomplete tasks in one transaction without duplicates and dismissal hides banner for today")
+    @MainActor
+    func bringForwardAndDismissal() throws {
+        let container = try DaywellStore.make(inMemory: true)
+        let today = try LocalDay(isoString: "2026-11-07")
+        let yesterday = today.adding(days: -1)
+        let twoDaysAgo = today.adding(days: -2)
+        let energyRepo = SwiftDataEnergyRepository(context: container.mainContext)
+        let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
+        let settingsRepo = SwiftDataSettingsRepository(context: container.mainContext)
+        let taskService = TaskService(
+            taskRepository: taskRepo,
+            energyRepository: energyRepo,
+            settingsRepository: settingsRepo
+        )
+        let todayService = TodayService(
+            energyRepository: energyRepo,
+            taskRepository: taskRepo,
+            settingsRepository: settingsRepo
+        )
+
+        let old1 = try taskService.createTask(title: "Refill prescription", scheduledDay: twoDaysAgo)
+        let old2 = try taskService.createTask(title: "Call clinic", scheduledDay: yesterday)
+        let oldCompleted = try taskService.createTask(title: "Done yesterday", scheduledDay: yesterday)
+        _ = try taskService.setCompleted(id: oldCompleted.id, isCompleted: true)
+
+        let beforeAccept = try todayService.snapshot(on: today)
+        #expect(beforeAccept.bringForwardBanner?.count == 2)
+        #expect(beforeAccept.bringForwardBanner?.title == "Bring 2 unfinished tasks to today?")
+
+        // Test dismissal hides banner for the rest of today, but shows again tomorrow
+        try todayService.dismissBringForward(on: today)
+        let afterDismiss = try todayService.snapshot(on: today)
+        #expect(afterDismiss.bringForwardBanner == nil)
+
+        let tomorrow = today.adding(days: 1)
+        let nextDaySnapshot = try todayService.snapshot(on: tomorrow)
+        #expect(nextDaySnapshot.bringForwardBanner?.count == 2)
+
+        // Accepting moves all incomplete earlier tasks in one transaction with no duplicates
+        let movedCount = try todayService.bringUnfinishedTasksForward(to: tomorrow)
+        #expect(movedCount == 2)
+
+        let allTasks = try taskRepo.fetchAll()
+        #expect(allTasks.count == 3)
+        let moved1 = try #require(allTasks.first { $0.id == old1.id })
+        let moved2 = try #require(allTasks.first { $0.id == old2.id })
+        #expect(moved1.scheduledDay == tomorrow)
+        #expect(moved2.scheduledDay == tomorrow)
+
+        let afterAccept = try todayService.snapshot(on: tomorrow)
+        #expect(afterAccept.bringForwardBanner == nil)
+    }
+
+    @Test("DW-TODAY-007 Gentle Day hides Optional and Can-wait tasks for today only, resets at midnight, and never mutates tasks")
+    @MainActor
+    func gentleDayModeHidesNonEssentialAndResetsAtMidnight() throws {
+        let container = try DaywellStore.make(inMemory: true)
+        let today = try LocalDay(isoString: "2026-11-07")
+        let tomorrow = today.adding(days: 1)
+        let energyRepo = SwiftDataEnergyRepository(context: container.mainContext)
+        let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
+        let settingsRepo = SwiftDataSettingsRepository(context: container.mainContext)
+        let taskService = TaskService(
+            taskRepository: taskRepo,
+            energyRepository: energyRepo,
+            settingsRepository: settingsRepo
+        )
+        let todayService = TodayService(
+            energyRepository: energyRepo,
+            taskRepository: taskRepo,
+            settingsRepository: settingsRepo
+        )
+
+        let essentialTask = try taskService.createTask(title: "Morning meds", priority: .essential, scheduledDay: today)
+        let optionalTask = try taskService.createTask(title: "Stretch", priority: .optional, scheduledDay: today)
+        let canWaitTask = try taskService.createTask(title: "Read mail", priority: .canWait, scheduledDay: today)
+
+        let tomorrowOptional = try taskService.createTask(title: "Tomorrow optional", priority: .optional, scheduledDay: tomorrow)
+
+        try todayService.setGentleDay(true, on: today)
+
+        let gentleSnapshot = try todayService.snapshot(on: today)
+        #expect(gentleSnapshot.isGentleDayActive == true)
+        #expect(gentleSnapshot.priorities.allTasks.map(\.task.id) == [essentialTask.id])
+        #expect(gentleSnapshot.hiddenByGentleDayCount == 2)
+
+        // Underlying tasks in the store are completely unmodified
+        let storedOptional = try #require(try taskRepo.fetch(id: optionalTask.id))
+        let storedCanWait = try #require(try taskRepo.fetch(id: canWaitTask.id))
+        #expect(storedOptional.scheduledDay == today)
+        #expect(storedOptional.priority == .optional)
+        #expect(storedCanWait.scheduledDay == today)
+        #expect(storedCanWait.priority == .canWait)
+
+        // At next local midnight (tomorrow), Gentle Day resets automatically
+        let tomorrowSnapshot = try todayService.snapshot(on: tomorrow)
+        #expect(tomorrowSnapshot.isGentleDayActive == false)
+        #expect(tomorrowSnapshot.priorities.allTasks.map(\.task.id) == [tomorrowOptional.id])
+    }
+}
