@@ -98,4 +98,134 @@ struct SchemaMigrationTests {
         let remainingBytes = try Data(contentsOf: storeURL)
         #expect(remainingBytes == corruptBytes)
     }
+
+    @Test("DW-FND-004 DaywellSchemaV2 adds Checklist, ChecklistItem, ChecklistRun and migrates from V1")
+    @MainActor
+    func migratesSchemaV1ToV2() throws {
+        let modelNames = Set(DaywellSchemaV2.models.map { String(describing: $0) })
+        #expect(modelNames.contains("Checklist"))
+        #expect(modelNames.contains("ChecklistItem"))
+        #expect(modelNames.contains("ChecklistRun"))
+        #expect(DaywellMigrationPlan.schemas.contains { $0.versionIdentifier == Schema.Version(2, 0, 0) })
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "DaywellMigrationV2Test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let day = try LocalDay(isoString: "2026-11-07")
+        let taskID = UUID()
+
+        try MigrationTestHarness.seedAndReopen(
+            storeDirectory: tempDir,
+            fromSchema: DaywellSchemaV1.self,
+            toSchema: DaywellSchemaV2.self,
+            migrationPlan: DaywellMigrationPlan.self,
+            seed: { context in
+                let task = DaywellSchemaV1.TaskItem(
+                    id: taskID,
+                    title: "Prepare bag",
+                    priority: .essential,
+                    effort: 2,
+                    scheduledDay: day
+                )
+                context.insert(task)
+                try context.save()
+            },
+            verify: { context in
+                let tasks = try context.fetch(FetchDescriptor<DaywellSchemaV2.TaskItem>())
+                #expect(tasks.count == 1)
+                #expect(tasks.first?.id == taskID)
+                #expect(tasks.first?.title == "Prepare bag")
+
+                let checklist = DaywellSchemaV2.Checklist(
+                    title: "Treatment day",
+                    summary: "Helpful things to bring",
+                    templateKind: .treatmentDay
+                )
+                context.insert(checklist)
+                let item = DaywellSchemaV2.ChecklistItem(
+                    checklist: checklist,
+                    title: "Water bottle",
+                    sortOrder: 0
+                )
+                context.insert(item)
+                let run = DaywellSchemaV2.ChecklistRun(
+                    checklist: checklist,
+                    day: day,
+                    linkedTaskID: taskID,
+                    checkedItemIDs: [item.id]
+                )
+                context.insert(run)
+                try context.save()
+
+                let checklists = try context.fetch(FetchDescriptor<DaywellSchemaV2.Checklist>())
+                #expect(checklists.count == 1)
+                #expect(checklists.first?.templateKind == .treatmentDay)
+            }
+        )
+    }
+
+    @Test("DW-FND-004 DaywellSchemaV3 adds Reflection and migrates from V2 preserving checklists and tasks")
+    @MainActor
+    func migratesSchemaV2ToV3() throws {
+        let modelNames = Set(DaywellSchemaV3.models.map { String(describing: $0) })
+        #expect(modelNames.contains("Reflection"))
+        #expect(modelNames.contains("Checklist"))
+        #expect(modelNames.contains("ChecklistItem"))
+        #expect(modelNames.contains("ChecklistRun"))
+        #expect(DaywellMigrationPlan.schemas.last?.versionIdentifier == Schema.Version(3, 0, 0))
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "DaywellMigrationV3Test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let day = try LocalDay(isoString: "2026-11-07")
+        let checklistID = UUID()
+
+        try MigrationTestHarness.seedAndReopen(
+            storeDirectory: tempDir,
+            fromSchema: DaywellSchemaV2.self,
+            toSchema: DaywellSchemaV3.self,
+            migrationPlan: DaywellMigrationPlan.self,
+            seed: { context in
+                let checklist = DaywellSchemaV2.Checklist(
+                    id: checklistID,
+                    title: "Appointment",
+                    templateKind: .appointment
+                )
+                context.insert(checklist)
+                let item = DaywellSchemaV2.ChecklistItem(
+                    checklist: checklist,
+                    title: "Questions for doctor",
+                    sortOrder: 0
+                )
+                context.insert(item)
+                try context.save()
+            },
+            verify: { context in
+                let checklists = try context.fetch(FetchDescriptor<DaywellSchemaV3.Checklist>())
+                #expect(checklists.count == 1)
+                #expect(checklists.first?.id == checklistID)
+                #expect(checklists.first?.items.count == 1)
+
+                let reflection = DaywellSchemaV3.Reflection(
+                    day: day,
+                    wentWell: "Rested in the afternoon",
+                    wasDifficult: "Morning fatigue",
+                    tomorrowNote: "Keep tomorrow quiet"
+                )
+                context.insert(reflection)
+                try context.save()
+
+                let reflections = try context.fetch(FetchDescriptor<DaywellSchemaV3.Reflection>())
+                #expect(reflections.count == 1)
+                #expect(reflections.first?.localDay == day)
+                #expect(reflections.first?.wentWell == "Rested in the afternoon")
+
+                let settings = DaywellSchemaV3.AppSettings()
+                #expect(settings.eveningReflectionPromptEnabled == true)
+                #expect(settings.eveningReflectionDismissedLocalDay == nil)
+            }
+        )
+    }
 }

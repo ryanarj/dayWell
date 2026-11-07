@@ -4,7 +4,12 @@ import SwiftUI
 
 @main
 struct DaywellApp: App {
-    private let storeState = DaywellStore.openWithRecovery()
+    private let storeState: DaywellStoreOpenState
+
+    init() {
+        let useInMemory = ProcessInfo.processInfo.arguments.contains("-DaywellInMemoryStore")
+        self.storeState = DaywellStore.openWithRecovery(inMemory: useInMemory)
+    }
 
     var body: some Scene {
         WindowGroup {

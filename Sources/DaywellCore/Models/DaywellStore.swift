@@ -83,7 +83,7 @@ public enum DaywellStore {
         inMemory: Bool = false,
         environment: DaywellStoreEnvironment = .live
     ) throws -> ModelConfiguration {
-        let schema = Schema(versionedSchema: DaywellSchemaV1.self)
+        let schema = Schema(versionedSchema: DaywellSchemaV3.self)
         if inMemory {
             return ModelConfiguration(
                 "DaywellInMemory-\(UUID().uuidString)",
@@ -110,7 +110,7 @@ public enum DaywellStore {
             let location = try resolveStoreLocation(environment: environment)
             try validateExistingStoreIfPresent(at: location.storeURL)
         }
-        let schema = Schema(versionedSchema: DaywellSchemaV1.self)
+        let schema = Schema(versionedSchema: DaywellSchemaV3.self)
         let config = try makeConfiguration(inMemory: inMemory, environment: environment)
         let container = try ModelContainer(
             for: schema,
