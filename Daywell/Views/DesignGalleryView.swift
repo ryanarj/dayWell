@@ -74,15 +74,30 @@ struct DesignGalleryView: View {
                     }
 
                     HStack {
-                        Image(systemName: "plus")
-                            .font(.headline)
-                            .foregroundStyle(Color.dwInk)
-                            .padding(DWSpacing.md)
-                            .dwGlass(in: Circle())
+                        QuickAddButton {}
                         Text("Floating glass control")
                             .font(.dwCaption)
                             .foregroundStyle(Color.dwInkSoft)
                     }
+
+                    EnergySun(level: 3, label: "Some", supportiveLine: "A little room for a few things.")
+                    EnergySelector(selectedLevel: .constant(3))
+                    ProgressRing(completedCount: 2, totalCount: 4)
+                    GentleBanner(
+                        title: "Bring 2 unfinished tasks to today?",
+                        primaryActionTitle: "Bring to today",
+                        onPrimaryAction: {},
+                        onDismiss: {}
+                    )
+                    TaskRow(
+                        title: "Take morning meds",
+                        notes: "With breakfast",
+                        priority: .essential,
+                        effort: 2,
+                        isCompleted: false,
+                        statusCaption: "Still on your list",
+                        onToggleComplete: {}
+                    )
                 }
             }
 
