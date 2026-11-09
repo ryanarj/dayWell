@@ -33,7 +33,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | 0 | Docs and repo setup | ½ day | ✅ Done |
 | 1 | Foundation | Week 1 | ✅ Done |
-| 2 | Core: Today, Energy, Tasks | Week 2 | ⏳ Next |
+| 2 | Core: Today, Energy, Tasks | Week 2 | ✅ Done |
 | 3 | Prepare and Reflect | Week 3 | ✅ Done |
 | 4 | Reminders, Routines, Helpers | Week 4 | ⏳ Next |
 | 5 | System integrations | Week 5 | — |

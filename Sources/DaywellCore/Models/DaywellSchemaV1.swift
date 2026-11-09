@@ -232,7 +232,9 @@ public enum DaywellSchemaV1: VersionedSchema {
 }
 
 public enum DaywellSchemaV2: VersionedSchema {
-    public static let versionIdentifier = Schema.Version(2, 0, 0)
+    public static var versionIdentifier: Schema.Version {
+        Schema.Version(2, 0, 0)
+    }
 
     public static var models: [any PersistentModel.Type] {
         [
@@ -461,6 +463,8 @@ public enum DaywellSchemaV2: VersionedSchema {
     public final class AppSettings {
         @Attribute(.unique) public var id: UUID
         public var gentleDayFor: String?
+        public var effortBudgetHintEnabled: Bool = true
+        public var bringForwardDismissedFor: String?
         public var remindersEnabled: Bool
         public var energyReminderTime: Date?
         public var notificationPrivacy: Bool
@@ -479,9 +483,21 @@ public enum DaywellSchemaV2: VersionedSchema {
             }
         }
 
+        public var bringForwardDismissedLocalDay: LocalDay? {
+            get {
+                guard let bringForwardDismissedFor else { return nil }
+                return try? LocalDay(isoString: bringForwardDismissedFor)
+            }
+            set {
+                bringForwardDismissedFor = newValue?.rawValue
+            }
+        }
+
         public init(
             id: UUID = UUID(),
             gentleDayFor: LocalDay? = nil,
+            effortBudgetHintEnabled: Bool = true,
+            bringForwardDismissedFor: LocalDay? = nil,
             remindersEnabled: Bool = false,
             energyReminderTime: Date? = nil,
             notificationPrivacy: Bool = true,
@@ -492,6 +508,8 @@ public enum DaywellSchemaV2: VersionedSchema {
         ) {
             self.id = id
             self.gentleDayFor = gentleDayFor?.rawValue
+            self.effortBudgetHintEnabled = effortBudgetHintEnabled
+            self.bringForwardDismissedFor = bringForwardDismissedFor?.rawValue
             self.remindersEnabled = remindersEnabled
             self.energyReminderTime = energyReminderTime
             self.notificationPrivacy = notificationPrivacy
@@ -504,7 +522,9 @@ public enum DaywellSchemaV2: VersionedSchema {
 }
 
 public enum DaywellSchemaV3: VersionedSchema {
-    public static let versionIdentifier = Schema.Version(3, 0, 0)
+    public static var versionIdentifier: Schema.Version {
+        Schema.Version(3, 0, 0)
+    }
 
     public static var models: [any PersistentModel.Type] {
         [
@@ -774,6 +794,8 @@ public enum DaywellSchemaV3: VersionedSchema {
     public final class AppSettings {
         @Attribute(.unique) public var id: UUID
         public var gentleDayFor: String?
+        public var effortBudgetHintEnabled: Bool = true
+        public var bringForwardDismissedFor: String?
         public var eveningReflectionPromptEnabled: Bool = true
         public var eveningReflectionDismissedFor: String?
         public var remindersEnabled: Bool
@@ -794,6 +816,16 @@ public enum DaywellSchemaV3: VersionedSchema {
             }
         }
 
+        public var bringForwardDismissedLocalDay: LocalDay? {
+            get {
+                guard let bringForwardDismissedFor else { return nil }
+                return try? LocalDay(isoString: bringForwardDismissedFor)
+            }
+            set {
+                bringForwardDismissedFor = newValue?.rawValue
+            }
+        }
+
         public var eveningReflectionDismissedLocalDay: LocalDay? {
             get {
                 guard let eveningReflectionDismissedFor else { return nil }
@@ -807,6 +839,8 @@ public enum DaywellSchemaV3: VersionedSchema {
         public init(
             id: UUID = UUID(),
             gentleDayFor: LocalDay? = nil,
+            effortBudgetHintEnabled: Bool = true,
+            bringForwardDismissedFor: LocalDay? = nil,
             eveningReflectionPromptEnabled: Bool = true,
             eveningReflectionDismissedFor: LocalDay? = nil,
             remindersEnabled: Bool = false,
@@ -819,6 +853,8 @@ public enum DaywellSchemaV3: VersionedSchema {
         ) {
             self.id = id
             self.gentleDayFor = gentleDayFor?.rawValue
+            self.effortBudgetHintEnabled = effortBudgetHintEnabled
+            self.bringForwardDismissedFor = bringForwardDismissedFor?.rawValue
             self.eveningReflectionPromptEnabled = eveningReflectionPromptEnabled
             self.eveningReflectionDismissedFor = eveningReflectionDismissedFor?.rawValue
             self.remindersEnabled = remindersEnabled
@@ -849,15 +885,19 @@ public enum DaywellMigrationPlan: SchemaMigrationPlan {
         ]
     }
 
-    public static let migrateV1toV2 = MigrationStage.lightweight(
-        fromVersion: DaywellSchemaV1.self,
-        toVersion: DaywellSchemaV2.self
-    )
+    public static var migrateV1toV2: MigrationStage {
+        MigrationStage.lightweight(
+            fromVersion: DaywellSchemaV1.self,
+            toVersion: DaywellSchemaV2.self
+        )
+    }
 
-    public static let migrateV2toV3 = MigrationStage.lightweight(
-        fromVersion: DaywellSchemaV2.self,
-        toVersion: DaywellSchemaV3.self
-    )
+    public static var migrateV2toV3: MigrationStage {
+        MigrationStage.lightweight(
+            fromVersion: DaywellSchemaV2.self,
+            toVersion: DaywellSchemaV3.self
+        )
+    }
 
     public static var stages: [MigrationStage] {
         [

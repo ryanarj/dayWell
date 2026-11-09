@@ -105,6 +105,55 @@ struct DesignSystemTests {
         _ = (card, button, empty)
     }
 
+    @Test("DW-TODAY-002..006 & DW-TASK-004..007 Phase 2 design components instantiate with expected labels and bounds")
+    @MainActor
+    func phase2ComponentsInstantiate() {
+        let effort = EffortDots(effort: 3)
+        #expect(effort.clampedEffort == 3)
+        #expect(EffortDots(effort: 9).clampedEffort == 5)
+        #expect(EffortDots(effort: 0).clampedEffort == 1)
+
+        let sun = EnergySun(level: 4, label: "Good", supportiveLine: "A good amount of room today.")
+        #expect(sun.numeralText == "4 / 5")
+        #expect(abs(sun.variableFill - 0.8) < 0.001)
+
+        var selectedLevel: Int? = 3
+        let selector = EnergySelector(
+            selectedLevel: Binding(
+                get: { selectedLevel },
+                set: { selectedLevel = $0 }
+            )
+        )
+
+        let ring = ProgressRing(completedCount: 2, totalCount: 5)
+        #expect(ring.summaryText == "2 of 5 done")
+        #expect(!ring.summaryText.contains("%"))
+
+        let quickAdd = QuickAddButton(action: {})
+        let banner = GentleBanner(
+            title: "Bring 2 unfinished tasks to today?",
+            subtitle: "They'll move to today with no duplicates.",
+            primaryActionTitle: "Bring to today",
+            onPrimaryAction: {},
+            onDismiss: {}
+        )
+
+        let row = TaskRow(
+            title: "Take morning meds",
+            notes: "With a glass of water",
+            priority: .essential,
+            effort: 2,
+            isCompleted: false,
+            statusCaption: "Still on your list",
+            onToggleComplete: {},
+            onEdit: {},
+            onMoveToTomorrow: {},
+            onRequestRemove: {}
+        )
+
+        _ = (selector, quickAdd, banner, row)
+    }
+
     @Test("DW-FND-006 GentleBanner instantiates cleanly with title, message, primary action, and dismiss action")
     @MainActor
     func gentleBannerInstantiates() {

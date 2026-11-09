@@ -3,6 +3,7 @@ import SwiftData
 import SwiftUI
 
 struct DaywellRootTabView: View {
+    let viewModel: DaywellAppViewModel
     @Environment(\.modelContext) private var modelContext
     @State private var selectedTab: DWAppTab = .today
     @State private var prepareViewModel: PrepareViewModel?
@@ -49,40 +50,52 @@ struct DaywellRootTabView: View {
         .tint(Color.dwSageDeep)
         .onAppear {
             ensureViewModelsInitialized()
+            viewModel.refresh()
             prepareViewModel?.reload()
             reflectViewModel?.reload()
         }
         .onChange(of: selectedTab) { _, _ in
+            viewModel.refresh()
             prepareViewModel?.reload()
             reflectViewModel?.reload()
         }
         .sheet(isPresented: $showingSettings) {
-            if let reflectViewModel {
-                Phase3SettingsSheet(reflectViewModel: reflectViewModel)
-            }
+            SettingsSheetView(
+                viewModel: viewModel,
+                reflectViewModel: reflectViewModel
+            )
         }
         #if DEBUG
         .sheet(isPresented: $showingDesignGallery) {
             DesignGalleryView()
         }
         #endif
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
+            viewModel.refresh()
+            prepareViewModel?.reload()
+            reflectViewModel?.reload()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            viewModel.refresh()
+            prepareViewModel?.reload()
+            reflectViewModel?.reload()
+        }
     }
 
     @ViewBuilder
     private func tabContent(for tab: DWAppTab) -> some View {
         switch tab {
         case .today:
-            todayTabContent
+            TodayView(
+                viewModel: viewModel,
+                prepareViewModel: prepareViewModel,
+                reflectViewModel: reflectViewModel,
+                onSelectReflectTab: {
+                    selectedTab = .reflect
+                }
+            )
         case .tasks:
-            ZStack {
-                Color.dwCanvas.ignoresSafeArea()
-                EmptyState(
-                    symbolName: tab.systemImage,
-                    title: tab.emptyTitle,
-                    message: tab.emptyMessage
-                )
-                .padding(DWSpacing.screenMargin)
-            }
+            TasksView(viewModel: viewModel)
         case .prepare:
             if let prepareViewModel {
                 PrepareView(viewModel: prepareViewModel)
@@ -96,71 +109,6 @@ struct DaywellRootTabView: View {
                 Color.dwCanvas.ignoresSafeArea()
             }
         }
-    }
-
-    private var todayTabContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: DWSpacing.xl) {
-                if let reflectViewModel, reflectViewModel.shouldShowEveningPrompt {
-                    GentleBanner(
-                        symbolName: DWAppTab.reflect.systemImage,
-                        title: "A moment to reflect?",
-                        message: "Whenever you're ready, jot down a quiet note about today.",
-                        actionTitle: "Reflect",
-                        onAction: {
-                            selectedTab = .reflect
-                        },
-                        onDismiss: {
-                            reflectViewModel.dismissEveningPrompt()
-                        }
-                    )
-                }
-
-                if let prepareViewModel, !prepareViewModel.todayChecklists.isEmpty {
-                    DWCard(
-                        title: "Linked checklists for today",
-                        subtitle: "Lists attached to today or today's tasks."
-                    ) {
-                        VStack(alignment: .leading, spacing: DWSpacing.sm) {
-                            ForEach(prepareViewModel.todayChecklists) { checklist in
-                                NavigationLink {
-                                    ChecklistDetailView(
-                                        checklistID: checklist.id,
-                                        viewModel: prepareViewModel
-                                    )
-                                } label: {
-                                    HStack {
-                                        VStack(alignment: .leading, spacing: DWSpacing.xxs) {
-                                            Text(checklist.title)
-                                                .font(.dwHeadline)
-                                                .foregroundStyle(Color.dwInk)
-                                            let checked = checklist.activeRun?.checkedItemIDs.count ?? 0
-                                            Text("\(checked) of \(checklist.items.count) checked")
-                                                .font(.dwCaption)
-                                                .foregroundStyle(Color.dwInkSoft)
-                                        }
-                                        Spacer()
-                                        Image(systemName: "chevron.right")
-                                            .font(.dwCaption)
-                                            .foregroundStyle(Color.dwInkSoft)
-                                    }
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Open linked checklist \(checklist.title)")
-                            }
-                        }
-                    }
-                }
-
-                EmptyState(
-                    symbolName: DWAppTab.today.systemImage,
-                    title: DWAppTab.today.emptyTitle,
-                    message: DWAppTab.today.emptyMessage
-                )
-            }
-            .padding(DWSpacing.screenMargin)
-        }
-        .background(Color.dwCanvas.ignoresSafeArea())
     }
 
     private func ensureViewModelsInitialized() {
@@ -191,7 +139,7 @@ struct DaywellRootTabView: View {
         )
     }
 
-    private static func makeClock() -> () -> Date {
+    static func makeClock() -> () -> Date {
         let args = ProcessInfo.processInfo.arguments
         if let index = args.firstIndex(of: "-DaywellTestHour"),
            index + 1 < args.count,
@@ -209,46 +157,8 @@ struct DaywellRootTabView: View {
     }
 }
 
-private struct Phase3SettingsSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    @Bindable var reflectViewModel: ReflectViewModel
-
-    var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: DWSpacing.md) {
-                    DWCard(
-                        title: "Reflect",
-                        subtitle: "Gentle evening suggestion on Today after 5:00 PM."
-                    ) {
-                        Toggle(
-                            "Evening reflection prompt",
-                            isOn: Binding(
-                                get: { reflectViewModel.isEveningPromptEnabled },
-                                set: { reflectViewModel.setEveningPromptEnabled($0) }
-                            )
-                        )
-                        .font(.dwBody)
-                        .foregroundStyle(Color.dwInk)
-                        .tint(Color.dwSageDeep)
-                        .accessibilityLabel("Evening reflection prompt toggle")
-                    }
-                }
-                .padding(DWSpacing.screenMargin)
-            }
-            .background(Color.dwCanvas.ignoresSafeArea())
-            .navigationTitle("Settings")
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        dismiss()
-                    }
-                }
-            }
-        }
-    }
-}
-
 #Preview {
-    DaywellRootTabView()
+    if let container = try? DaywellStore.make(inMemory: true) {
+        DaywellRootTabView(viewModel: DaywellAppViewModel(container: container))
+    }
 }

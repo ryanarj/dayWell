@@ -234,9 +234,11 @@ public struct GentleBanner: View {
     public let symbolName: String
     public let title: String
     public let message: String?
-    public let actionTitle: String
-    private let onAction: () -> Void
-    private let onDismiss: () -> Void
+    public let actionTitle: String?
+    public var subtitle: String? { message }
+    public var primaryActionTitle: String? { actionTitle }
+    private let onAction: (() -> Void)?
+    private let onDismiss: (() -> Void)?
 
     public init(
         symbolName: String,
@@ -251,6 +253,21 @@ public struct GentleBanner: View {
         self.message = message
         self.actionTitle = actionTitle
         self.onAction = onAction
+        self.onDismiss = onDismiss
+    }
+
+    public init(
+        title: String,
+        subtitle: String? = nil,
+        primaryActionTitle: String? = nil,
+        onPrimaryAction: (() -> Void)? = nil,
+        onDismiss: (() -> Void)? = nil
+    ) {
+        self.symbolName = "leaf"
+        self.title = title
+        self.message = subtitle
+        self.actionTitle = primaryActionTitle
+        self.onAction = onPrimaryAction
         self.onDismiss = onDismiss
     }
 
@@ -279,15 +296,23 @@ public struct GentleBanner: View {
                     Spacer(minLength: DWSpacing.xs)
                 }
 
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: DWSpacing.sm) {
-                        DWButton(actionTitle, style: .primary, action: onAction)
-                        DWButton("Not right now", style: .quiet, action: onDismiss)
+                if let actionTitle, let onAction {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: DWSpacing.sm) {
+                            DWButton(actionTitle, style: .primary, action: onAction)
+                            if let onDismiss {
+                                DWButton("Not right now", style: .quiet, action: onDismiss)
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: DWSpacing.xs) {
+                            DWButton(actionTitle, style: .primary, action: onAction)
+                            if let onDismiss {
+                                DWButton("Not right now", style: .quiet, action: onDismiss)
+                            }
+                        }
                     }
-                    VStack(alignment: .leading, spacing: DWSpacing.xs) {
-                        DWButton(actionTitle, style: .primary, action: onAction)
-                        DWButton("Not right now", style: .quiet, action: onDismiss)
-                    }
+                } else if let onDismiss {
+                    DWButton("Not right now", style: .quiet, action: onDismiss)
                 }
             }
         }

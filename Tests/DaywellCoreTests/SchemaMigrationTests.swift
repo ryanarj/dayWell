@@ -128,7 +128,9 @@ struct SchemaMigrationTests {
                     effort: 2,
                     scheduledDay: day
                 )
+                let settings = DaywellSchemaV1.AppSettings(gentleDayFor: day)
                 context.insert(task)
+                context.insert(settings)
                 try context.save()
             },
             verify: { context in
@@ -136,6 +138,13 @@ struct SchemaMigrationTests {
                 #expect(tasks.count == 1)
                 #expect(tasks.first?.id == taskID)
                 #expect(tasks.first?.title == "Prepare bag")
+
+                let settingsList = try context.fetch(FetchDescriptor<DaywellSchemaV2.AppSettings>())
+                #expect(settingsList.count == 1)
+                let migratedSettings = try #require(settingsList.first)
+                #expect(migratedSettings.gentleLocalDay == day)
+                #expect(migratedSettings.effortBudgetHintEnabled == true)
+                #expect(migratedSettings.bringForwardDismissedLocalDay == nil)
 
                 let checklist = DaywellSchemaV2.Checklist(
                     title: "Treatment day",
@@ -223,6 +232,8 @@ struct SchemaMigrationTests {
                 #expect(reflections.first?.wentWell == "Rested in the afternoon")
 
                 let settings = DaywellSchemaV3.AppSettings()
+                #expect(settings.effortBudgetHintEnabled == true)
+                #expect(settings.bringForwardDismissedLocalDay == nil)
                 #expect(settings.eveningReflectionPromptEnabled == true)
                 #expect(settings.eveningReflectionDismissedLocalDay == nil)
             }
