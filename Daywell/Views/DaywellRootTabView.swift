@@ -98,7 +98,10 @@ struct DaywellRootTabView: View {
             TasksView(viewModel: viewModel)
         case .prepare:
             if let prepareViewModel {
-                PrepareView(viewModel: prepareViewModel)
+                PrepareView(
+                    viewModel: prepareViewModel,
+                    appViewModel: viewModel
+                )
             } else {
                 Color.dwCanvas.ignoresSafeArea()
             }

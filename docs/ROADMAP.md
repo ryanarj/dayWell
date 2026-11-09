@@ -35,8 +35,8 @@ flowchart LR
 | 1 | Foundation | Week 1 | ✅ Done |
 | 2 | Core: Today, Energy, Tasks | Week 2 | ✅ Done |
 | 3 | Prepare and Reflect | Week 3 | ✅ Done |
-| 4 | Reminders, Routines, Helpers | Week 4 | ⏳ Next |
-| 5 | System integrations | Week 5 | — |
+| 4 | Reminders, Routines, Helpers | Week 4 | ✅ Done |
+| 5 | System integrations | Week 5 | ⏳ Next |
 | 6 | Privacy hardening, polish, release-ready | Week 6–7 | — |
 
 Estimates assume a solo developer working with AI assistance. They are not commitments.

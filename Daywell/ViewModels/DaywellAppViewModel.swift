@@ -19,6 +19,9 @@ final class DaywellAppViewModel {
     private let energyService: EnergyService
     private let taskService: TaskService
     private let todayService: TodayService
+    private let reminderService: ReminderService
+    private let routineService: RoutineService
+    private let helperService: HelperService
     private let calendar: Calendar
     private let now: () -> Date
 
@@ -26,18 +29,31 @@ final class DaywellAppViewModel {
     private(set) var taskSections: TaskScreenSections
     private(set) var energyHistory: [EnergyHistoryDay] = []
     private(set) var isEffortBudgetHintEnabled: Bool = true
+    private(set) var reminderSettings: ReminderSettingsSnapshot = ReminderSettingsSnapshot(
+        isEnergyReminderEnabled: false,
+        energyReminderTime: nil,
+        showDetailsInNotifications: false
+    )
+    private(set) var routines: [RoutineSnapshot] = []
+    private(set) var helperSections: HelperRequestSections = HelperRequestSections()
     var errorMessage: String?
 
     init(
         energyService: EnergyService,
         taskService: TaskService,
         todayService: TodayService,
+        reminderService: ReminderService,
+        routineService: RoutineService,
+        helperService: HelperService,
         calendar: Calendar = .current,
         now: @escaping () -> Date = { Date() }
     ) {
         self.energyService = energyService
         self.taskService = taskService
         self.todayService = todayService
+        self.reminderService = reminderService
+        self.routineService = routineService
+        self.helperService = helperService
         self.calendar = calendar
         self.now = now
 
@@ -72,12 +88,26 @@ final class DaywellAppViewModel {
         let energyRepo = SwiftDataEnergyRepository(context: context)
         let taskRepo = SwiftDataTaskRepository(context: context)
         let settingsRepo = SwiftDataSettingsRepository(context: context)
+        let routineRepo = SwiftDataRoutineRepository(context: context)
+        let helperRepo = SwiftDataHelperRepository(context: context)
 
+        let args = ProcessInfo.processInfo.arguments
+        let isUITesting = args.contains("--uitesting-in-memory") || args.contains("-DaywellInMemoryStore")
+        let scheduler: any NotificationSchedulerProtocol =
+            isUITesting ? InMemoryNotificationScheduler() : UserNotificationScheduler(calendar: calendar)
+
+        let reminderService = ReminderService(
+            settingsRepository: settingsRepo,
+            taskRepository: taskRepo,
+            scheduler: scheduler,
+            calendar: calendar
+        )
         let energyService = EnergyService(repository: energyRepo, calendar: calendar, now: now)
         let taskService = TaskService(
             taskRepository: taskRepo,
             energyRepository: energyRepo,
             settingsRepository: settingsRepo,
+            reminderService: reminderService,
             calendar: calendar,
             now: now
         )
@@ -88,10 +118,24 @@ final class DaywellAppViewModel {
             calendar: calendar,
             now: now
         )
+        let routineService = RoutineService(
+            routineRepository: routineRepo,
+            taskRepository: taskRepo,
+            reminderService: reminderService,
+            calendar: calendar,
+            now: now
+        )
+        let helperService = HelperService(
+            repository: helperRepo,
+            now: now
+        )
         self.init(
             energyService: energyService,
             taskService: taskService,
             todayService: todayService,
+            reminderService: reminderService,
+            routineService: routineService,
+            helperService: helperService,
             calendar: calendar,
             now: now
         )
@@ -104,11 +148,15 @@ final class DaywellAppViewModel {
     func refresh() {
         do {
             let today = currentDay
+            _ = try routineService.ensureInstances(for: today)
             todaySnapshot = try todayService.snapshot(on: today)
             taskSections = try taskService.taskScreenSections(today: today)
             let startDay = today.adding(days: -13, calendar: calendar)
             energyHistory = try energyService.history(from: startDay, to: today)
             isEffortBudgetHintEnabled = try taskService.isEffortBudgetHintEnabled()
+            reminderSettings = try reminderService.reminderSettings()
+            routines = try routineService.allRoutines()
+            helperSections = try helperService.requestSections()
             errorMessage = nil
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -148,7 +196,8 @@ final class DaywellAppViewModel {
         notes: String?,
         priority: TaskPriority,
         effort: Int,
-        scheduledDay: LocalDay?
+        scheduledDay: LocalDay?,
+        reminderAt: Date? = nil
     ) -> Bool {
         do {
             if let editingID {
@@ -158,7 +207,8 @@ final class DaywellAppViewModel {
                     notes: notes,
                     priority: priority,
                     effort: effort,
-                    scheduledDay: scheduledDay
+                    scheduledDay: scheduledDay,
+                    reminderAt: reminderAt
                 )
             } else {
                 _ = try taskService.createTask(
@@ -166,7 +216,8 @@ final class DaywellAppViewModel {
                     notes: notes,
                     priority: priority,
                     effort: effort,
-                    scheduledDay: scheduledDay
+                    scheduledDay: scheduledDay,
+                    reminderAt: reminderAt
                 )
             }
             refresh()
@@ -250,6 +301,126 @@ final class DaywellAppViewModel {
         } catch {
             errorMessage = "We couldn't update your setting right now."
         }
+    }
+
+    // MARK: - Phase 4: Reminders
+
+    func setEnergyReminder(enabled: Bool, time: Date) {
+        do {
+            try reminderService.setEnergyReminder(enabled: enabled, time: time)
+            refresh()
+        } catch {
+            errorMessage = "We couldn't update your reminder right now."
+        }
+    }
+
+    func setShowDetailsInNotifications(_ showDetails: Bool) {
+        do {
+            try reminderService.setShowDetailsInNotifications(showDetails)
+            refresh()
+        } catch {
+            errorMessage = "We couldn't update notification privacy right now."
+        }
+    }
+
+    // MARK: - Phase 4: Routines
+
+    func createRoutine(
+        title: String,
+        priority: TaskPriority,
+        effort: Int,
+        weekdays: Set<RoutineWeekday>
+    ) -> Bool {
+        do {
+            _ = try routineService.createRoutine(
+                title: title,
+                priority: priority,
+                effort: effort,
+                weekdays: weekdays
+            )
+            refresh()
+            return true
+        } catch let error as DaywellValidationError {
+            errorMessage = error.gentleMessage
+            return false
+        } catch {
+            errorMessage = "We couldn't save that routine right now."
+            return false
+        }
+    }
+
+    func deleteRoutine(id: UUID) {
+        do {
+            try routineService.deleteRoutine(id: id)
+            refresh()
+        } catch {
+            errorMessage = "We couldn't remove that routine right now."
+        }
+    }
+
+    func skipRoutineInstance(taskID: UUID) {
+        do {
+            try routineService.skipInstance(taskID: taskID, on: currentDay)
+            refresh()
+        } catch {
+            errorMessage = "We couldn't skip that routine right now."
+        }
+    }
+
+    // MARK: - Phase 4: Helpers
+
+    func saveHelperRequest(
+        editingID: UUID?,
+        title: String,
+        category: HelperCategory,
+        details: String?
+    ) -> Bool {
+        do {
+            if let editingID {
+                _ = try helperService.updateRequest(
+                    id: editingID,
+                    title: title,
+                    category: category,
+                    details: details
+                )
+            } else {
+                _ = try helperService.createRequest(
+                    title: title,
+                    category: category,
+                    details: details
+                )
+            }
+            refresh()
+            return true
+        } catch let error as DaywellValidationError {
+            errorMessage = error.gentleMessage
+            return false
+        } catch {
+            errorMessage = "We couldn't save that request right now."
+            return false
+        }
+    }
+
+    func toggleHelperRequestDone(id: UUID, isDone: Bool) {
+        do {
+            _ = try helperService.setDone(id: id, isDone: !isDone)
+            refresh()
+        } catch {
+            errorMessage = "We couldn't update that request right now."
+        }
+    }
+
+    func deleteHelperRequest(id: UUID) {
+        do {
+            try helperService.deleteRequest(id: id)
+            refresh()
+        } catch {
+            errorMessage = "We couldn't remove that request right now."
+        }
+    }
+
+    func formatHelperShareMessage(selectedIDs: Set<UUID>) -> String? {
+        try? helperService.formatShareMessage(for: Array(selectedIDs))
     }
 
     func seedEarlierUnfinishedTaskForUITesting() {

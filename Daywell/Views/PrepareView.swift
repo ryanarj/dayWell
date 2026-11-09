@@ -3,7 +3,9 @@ import SwiftUI
 
 struct PrepareView: View {
     @Bindable var viewModel: PrepareViewModel
+    var appViewModel: DaywellAppViewModel? = nil
     @State private var showingNewChecklistSheet = false
+    @State private var showingHelpersSheet = false
     @State private var newTitle = ""
     @State private var newSummary = ""
     @State private var checklistPendingDelete: ChecklistSnapshot?
@@ -42,6 +44,16 @@ struct PrepareView: View {
         .background(Color.dwCanvas.ignoresSafeArea())
         .navigationTitle(DWAppTab.prepare.title)
         .toolbar {
+            if appViewModel != nil {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showingHelpersSheet = true
+                    } label: {
+                        Label("My Helpers", systemImage: "hands.sparkles")
+                    }
+                    .accessibilityLabel("My Helpers")
+                }
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     newTitle = ""
@@ -51,6 +63,11 @@ struct PrepareView: View {
                     Label("New checklist", systemImage: "plus")
                 }
                 .accessibilityLabel("New checklist")
+            }
+        }
+        .sheet(isPresented: $showingHelpersSheet) {
+            if let appViewModel {
+                HelpersSheetView(viewModel: appViewModel)
             }
         }
         .sheet(isPresented: $showingNewChecklistSheet) {

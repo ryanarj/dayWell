@@ -108,6 +108,7 @@ public final class TaskService {
     private let taskRepository: any TaskRepositoryProtocol
     private let energyRepository: any EnergyRepositoryProtocol
     private let settingsRepository: any SettingsRepositoryProtocol
+    private let reminderService: ReminderService?
     private let calendar: Calendar
     private let now: () -> Date
 
@@ -115,12 +116,14 @@ public final class TaskService {
         taskRepository: any TaskRepositoryProtocol,
         energyRepository: any EnergyRepositoryProtocol,
         settingsRepository: any SettingsRepositoryProtocol,
+        reminderService: ReminderService? = nil,
         calendar: Calendar = .current,
         now: @escaping () -> Date = { Date() }
     ) {
         self.taskRepository = taskRepository
         self.energyRepository = energyRepository
         self.settingsRepository = settingsRepository
+        self.reminderService = reminderService
         self.calendar = calendar
         self.now = now
     }
@@ -130,19 +133,24 @@ public final class TaskService {
         notes: String? = nil,
         priority: TaskPriority = .optional,
         effort: Int = 2,
-        scheduledDay: LocalDay?
+        scheduledDay: LocalDay?,
+        reminderAt: Date? = nil
     ) throws -> TaskItemSnapshot {
         let normalizedTitle = try DaywellValidator.normalizeAndValidateTaskTitle(title)
         let normalizedNotes = DaywellValidator.normalizeTaskNotes(notes)
         try DaywellValidator.validateTaskEffort(effort)
-        return try taskRepository.create(
+        let created = try taskRepository.create(
             title: normalizedTitle,
             notes: normalizedNotes,
             priority: priority,
             effort: effort,
             scheduledDay: scheduledDay,
+            reminderAt: reminderAt,
+            routineID: nil,
             now: now()
         )
+        try reminderService?.syncTaskReminder(for: created)
+        return created
     }
 
     public func updateTask(
@@ -151,20 +159,24 @@ public final class TaskService {
         notes: String?,
         priority: TaskPriority,
         effort: Int,
-        scheduledDay: LocalDay?
+        scheduledDay: LocalDay?,
+        reminderAt: Date? = nil
     ) throws -> TaskItemSnapshot {
         let normalizedTitle = try DaywellValidator.normalizeAndValidateTaskTitle(title)
         let normalizedNotes = DaywellValidator.normalizeTaskNotes(notes)
         try DaywellValidator.validateTaskEffort(effort)
-        return try taskRepository.update(
+        let updated = try taskRepository.update(
             id: id,
             title: normalizedTitle,
             notes: normalizedNotes,
             priority: priority,
             effort: effort,
             scheduledDay: scheduledDay,
+            reminderAt: reminderAt,
             updatedAt: now()
         )
+        try reminderService?.syncTaskReminder(for: updated)
+        return updated
     }
 
     public func reschedule(
@@ -188,15 +200,18 @@ public final class TaskService {
         isCompleted: Bool
     ) throws -> TaskItemSnapshot {
         let currentInstant = now()
-        return try taskRepository.setCompleted(
+        let updated = try taskRepository.setCompleted(
             id: id,
             isCompleted: isCompleted,
             completedAt: isCompleted ? currentInstant : nil,
             updatedAt: currentInstant
         )
+        try reminderService?.syncTaskReminder(for: updated)
+        return updated
     }
 
     public func deleteTask(id: UUID) throws {
+        reminderService?.cancelTaskReminder(taskID: id)
         try taskRepository.delete(id: id)
     }
 

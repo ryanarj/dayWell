@@ -4,6 +4,7 @@ import XCTest
 final class DaywellFoundationUITests: XCTestCase {
     func testDWFND007TabShellDisplaysAllFourTabsAndEmptyStates() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
         app.launch()
 
         let tabBar = app.tabBars.firstMatch
@@ -109,6 +110,7 @@ final class DaywellFoundationUITests: XCTestCase {
 
     func testDWFND008DebugDesignGalleryDisplaysComponents() throws {
         let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
         app.launch()
 
         let galleryButton = app.buttons["Open Design Gallery"]

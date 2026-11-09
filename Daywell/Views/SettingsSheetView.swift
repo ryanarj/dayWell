@@ -6,6 +6,27 @@ struct SettingsSheetView: View {
     let viewModel: DaywellAppViewModel
     var reflectViewModel: ReflectViewModel? = nil
 
+    @State private var reminderTime: Date
+
+    init(
+        viewModel: DaywellAppViewModel,
+        reflectViewModel: ReflectViewModel? = nil
+    ) {
+        self.viewModel = viewModel
+        self.reflectViewModel = reflectViewModel
+        let defaultTime =
+            Calendar.current.date(bySettingHour: 9, minute: 0, second: 0, of: Date()) ?? Date()
+        _reminderTime = State(
+            initialValue: viewModel.reminderSettings.energyReminderTime ?? defaultTime
+        )
+    }
+
+    private var notificationPreviewText: String {
+        viewModel.reminderSettings.showDetailsInNotifications
+            ? ReminderService.detailedEnergyNotificationBody
+            : ReminderService.genericNotificationBody
+    }
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -52,6 +73,80 @@ struct SettingsSheetView: View {
                             }
                             .tint(Color.dwSageDeep)
                             .accessibilityLabel("Effort budget hint setting")
+                        }
+                    }
+
+                    DWCard(
+                        title: "Gentle reminders",
+                        subtitle: "Local notifications on this iPhone, off by default."
+                    ) {
+                        VStack(alignment: .leading, spacing: DWSpacing.md) {
+                            Toggle(
+                                isOn: Binding(
+                                    get: { viewModel.reminderSettings.isEnergyReminderEnabled },
+                                    set: { enabled in
+                                        viewModel.setEnergyReminder(
+                                            enabled: enabled,
+                                            time: reminderTime
+                                        )
+                                    }
+                                )
+                            ) {
+                                VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                                    Text("Energy check-in reminder")
+                                        .font(.dwHeadline)
+                                        .foregroundStyle(Color.dwInk)
+                                    Text("A daily local reminder at a time you choose.")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                            }
+                            .tint(Color.dwSageDeep)
+                            .accessibilityLabel("Energy check-in reminder toggle")
+
+                            if viewModel.reminderSettings.isEnergyReminderEnabled {
+                                DatePicker(
+                                    "Reminder time",
+                                    selection: Binding(
+                                        get: { reminderTime },
+                                        set: { newTime in
+                                            reminderTime = newTime
+                                            viewModel.setEnergyReminder(
+                                                enabled: true,
+                                                time: newTime
+                                            )
+                                        }
+                                    ),
+                                    displayedComponents: .hourAndMinute
+                                )
+                                .font(.dwBody)
+                                .foregroundStyle(Color.dwInk)
+                                .accessibilityLabel("Energy reminder time picker")
+
+                                Text("Notification preview: \(notificationPreviewText)")
+                                    .font(.dwCaption)
+                                    .foregroundStyle(Color.dwInkSoft)
+                            }
+
+                            Divider()
+
+                            Toggle(
+                                isOn: Binding(
+                                    get: { viewModel.reminderSettings.showDetailsInNotifications },
+                                    set: { viewModel.setShowDetailsInNotifications($0) }
+                                )
+                            ) {
+                                VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                                    Text("Show details in notifications")
+                                        .font(.dwHeadline)
+                                        .foregroundStyle(Color.dwInk)
+                                    Text("Off by default: notifications say \"A gentle reminder from Daywell.\" Turn on to include task titles.")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                            }
+                            .tint(Color.dwSageDeep)
+                            .accessibilityLabel("Show details in notifications toggle")
                         }
                     }
 

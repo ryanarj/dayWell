@@ -15,6 +15,14 @@ public enum DaywellValidationError: Error, Equatable, Sendable {
     case checklistItemNotFound(UUID)
     case checklistRunNotFound(UUID)
     case emptyReflection
+    case emptyRoutineTitle
+    case routineTitleTooLong(Int)
+    case emptyRoutineWeekdays
+    case routineNotFound(UUID)
+    case emptyHelperRequestTitle
+    case helperRequestTitleTooLong(Int)
+    case helperRequestNotFound(UUID)
+    case noHelperRequestsSelected
 
     public var gentleMessage: String {
         switch self {
@@ -46,6 +54,22 @@ public enum DaywellValidationError: Error, Equatable, Sendable {
             "We couldn't find that checklist session anymore."
         case .emptyReflection:
             "Write a few words in at least one prompt before saving."
+        case .emptyRoutineTitle:
+            "Let's add a short title first."
+        case .routineTitleTooLong:
+            "Let's keep the title under 200 characters."
+        case .emptyRoutineWeekdays:
+            "Pick at least one day of the week."
+        case .routineNotFound:
+            "We couldn't find that routine anymore."
+        case .emptyHelperRequestTitle:
+            "Let's add a short title first."
+        case .helperRequestTitleTooLong:
+            "Let's keep the title under 200 characters."
+        case .helperRequestNotFound:
+            "We couldn't find that request anymore."
+        case .noHelperRequestsSelected:
+            "Select at least one request to share."
         }
     }
 }
@@ -138,5 +162,33 @@ public enum DaywellValidator {
             throw DaywellValidationError.emptyReflection
         }
         return (normalizedWentWell, normalizedWasDifficult, normalizedTomorrowNote)
+    }
+
+    public static func normalizeAndValidateRoutineTitle(_ title: String) throws -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw DaywellValidationError.emptyRoutineTitle
+        }
+        guard trimmed.count <= maxTaskTitleLength else {
+            throw DaywellValidationError.routineTitleTooLong(trimmed.count)
+        }
+        return trimmed
+    }
+
+    public static func validateRoutineWeekdays(_ weekdays: Set<RoutineWeekday>) throws {
+        guard !weekdays.isEmpty else {
+            throw DaywellValidationError.emptyRoutineWeekdays
+        }
+    }
+
+    public static func normalizeAndValidateHelperRequestTitle(_ title: String) throws -> String {
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else {
+            throw DaywellValidationError.emptyHelperRequestTitle
+        }
+        guard trimmed.count <= maxTaskTitleLength else {
+            throw DaywellValidationError.helperRequestTitleTooLong(trimmed.count)
+        }
+        return trimmed
     }
 }

@@ -54,6 +54,8 @@ public protocol TaskRepositoryProtocol {
         priority: TaskPriority,
         effort: Int,
         scheduledDay: LocalDay?,
+        reminderAt: Date?,
+        routineID: UUID?,
         now: Date
     ) throws -> TaskItemSnapshot
     func update(
@@ -63,6 +65,7 @@ public protocol TaskRepositoryProtocol {
         priority: TaskPriority,
         effort: Int,
         scheduledDay: LocalDay?,
+        reminderAt: Date?,
         updatedAt: Date
     ) throws -> TaskItemSnapshot
     func reschedule(
@@ -82,6 +85,49 @@ public protocol TaskRepositoryProtocol {
         updatedAt: Date
     ) throws -> TaskItemSnapshot
     func delete(id: UUID) throws
+}
+
+extension TaskRepositoryProtocol {
+    public func create(
+        title: String,
+        notes: String?,
+        priority: TaskPriority,
+        effort: Int,
+        scheduledDay: LocalDay?,
+        now: Date
+    ) throws -> TaskItemSnapshot {
+        try create(
+            title: title,
+            notes: notes,
+            priority: priority,
+            effort: effort,
+            scheduledDay: scheduledDay,
+            reminderAt: nil,
+            routineID: nil,
+            now: now
+        )
+    }
+
+    public func update(
+        id: UUID,
+        title: String,
+        notes: String?,
+        priority: TaskPriority,
+        effort: Int,
+        scheduledDay: LocalDay?,
+        updatedAt: Date
+    ) throws -> TaskItemSnapshot {
+        try update(
+            id: id,
+            title: title,
+            notes: notes,
+            priority: priority,
+            effort: effort,
+            scheduledDay: scheduledDay,
+            reminderAt: nil,
+            updatedAt: updatedAt
+        )
+    }
 }
 
 @MainActor
@@ -110,6 +156,8 @@ public final class SwiftDataTaskRepository: TaskRepositoryProtocol {
         priority: TaskPriority,
         effort: Int,
         scheduledDay: LocalDay?,
+        reminderAt: Date? = nil,
+        routineID: UUID? = nil,
         now: Date
     ) throws -> TaskItemSnapshot {
         let entity = TaskItem(
@@ -120,6 +168,8 @@ public final class SwiftDataTaskRepository: TaskRepositoryProtocol {
             scheduledDay: scheduledDay,
             isCompleted: false,
             completedAt: nil,
+            reminderAt: reminderAt,
+            routineID: routineID,
             createdAt: now,
             updatedAt: now
         )
@@ -135,6 +185,7 @@ public final class SwiftDataTaskRepository: TaskRepositoryProtocol {
         priority: TaskPriority,
         effort: Int,
         scheduledDay: LocalDay?,
+        reminderAt: Date? = nil,
         updatedAt: Date
     ) throws -> TaskItemSnapshot {
         guard let entity = try fetchEntity(id: id) else {
@@ -145,6 +196,7 @@ public final class SwiftDataTaskRepository: TaskRepositoryProtocol {
         entity.priority = priority
         entity.effort = effort
         entity.scheduledLocalDay = scheduledDay
+        entity.reminderAt = reminderAt
         entity.updatedAt = updatedAt
         try context.save()
         return snapshot(from: entity)
