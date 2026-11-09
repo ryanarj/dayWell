@@ -182,7 +182,7 @@ struct SchemaMigrationTests {
         #expect(modelNames.contains("Checklist"))
         #expect(modelNames.contains("ChecklistItem"))
         #expect(modelNames.contains("ChecklistRun"))
-        #expect(DaywellMigrationPlan.schemas.last?.versionIdentifier == Schema.Version(3, 0, 0))
+        #expect(DaywellMigrationPlan.schemas.contains { $0.versionIdentifier == Schema.Version(3, 0, 0) })
 
         let tempDir = FileManager.default.temporaryDirectory
             .appending(path: "DaywellMigrationV3Test-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -236,6 +236,72 @@ struct SchemaMigrationTests {
                 #expect(settings.bringForwardDismissedLocalDay == nil)
                 #expect(settings.eveningReflectionPromptEnabled == true)
                 #expect(settings.eveningReflectionDismissedLocalDay == nil)
+            }
+        )
+    }
+
+    @Test("DW-FND-004 DaywellSchemaV4 adds Routine and HelperRequest and migrates from V3 preserving reflections and tasks")
+    @MainActor
+    func migratesSchemaV3ToV4() throws {
+        let modelNames = Set(DaywellSchemaV4.models.map { String(describing: $0) })
+        #expect(modelNames.contains("Routine"))
+        #expect(modelNames.contains("HelperRequest"))
+        #expect(modelNames.contains("Reflection"))
+        #expect(modelNames.contains("Checklist"))
+        #expect(DaywellMigrationPlan.schemas.last?.versionIdentifier == Schema.Version(4, 0, 0))
+
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "DaywellMigrationV4Test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let day = try LocalDay(isoString: "2026-11-09")
+        let reflectionID = UUID()
+
+        try MigrationTestHarness.seedAndReopen(
+            storeDirectory: tempDir,
+            fromSchema: DaywellSchemaV3.self,
+            toSchema: DaywellSchemaV4.self,
+            migrationPlan: DaywellMigrationPlan.self,
+            seed: { context in
+                let reflection = DaywellSchemaV3.Reflection(
+                    id: reflectionID,
+                    day: day,
+                    wentWell: "Quiet walk outside"
+                )
+                context.insert(reflection)
+                try context.save()
+            },
+            verify: { context in
+                let reflections = try context.fetch(FetchDescriptor<DaywellSchemaV4.Reflection>())
+                #expect(reflections.count == 1)
+                #expect(reflections.first?.id == reflectionID)
+                #expect(reflections.first?.wentWell == "Quiet walk outside")
+
+                let routine = DaywellSchemaV4.Routine(
+                    title: "Morning stretch",
+                    priority: .optional,
+                    effort: 1,
+                    weekdays: [.monday, .wednesday, .friday]
+                )
+                context.insert(routine)
+
+                let helperRequest = DaywellSchemaV4.HelperRequest(
+                    title: "Pick up prescriptions",
+                    category: .errands,
+                    details: "Local pharmacy on Main St"
+                )
+                context.insert(helperRequest)
+                try context.save()
+
+                let routines = try context.fetch(FetchDescriptor<DaywellSchemaV4.Routine>())
+                #expect(routines.count == 1)
+                #expect(routines.first?.title == "Morning stretch")
+                #expect(routines.first?.weekdays == Set([.monday, .wednesday, .friday]))
+
+                let requests = try context.fetch(FetchDescriptor<DaywellSchemaV4.HelperRequest>())
+                #expect(requests.count == 1)
+                #expect(requests.first?.title == "Pick up prescriptions")
+                #expect(requests.first?.category == .errands)
             }
         )
     }
