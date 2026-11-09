@@ -232,7 +232,9 @@ public enum DaywellSchemaV1: VersionedSchema {
 }
 
 public enum DaywellSchemaV2: VersionedSchema {
-    public static let versionIdentifier = Schema.Version(2, 0, 0)
+    public static var versionIdentifier: Schema.Version {
+        Schema.Version(2, 0, 0)
+    }
 
     public static var models: [any PersistentModel.Type] {
         [
@@ -520,7 +522,9 @@ public enum DaywellSchemaV2: VersionedSchema {
 }
 
 public enum DaywellSchemaV3: VersionedSchema {
-    public static let versionIdentifier = Schema.Version(3, 0, 0)
+    public static var versionIdentifier: Schema.Version {
+        Schema.Version(3, 0, 0)
+    }
 
     public static var models: [any PersistentModel.Type] {
         [
@@ -881,15 +885,19 @@ public enum DaywellMigrationPlan: SchemaMigrationPlan {
         ]
     }
 
-    public static let migrateV1toV2 = MigrationStage.lightweight(
-        fromVersion: DaywellSchemaV1.self,
-        toVersion: DaywellSchemaV2.self
-    )
+    public static var migrateV1toV2: MigrationStage {
+        MigrationStage.lightweight(
+            fromVersion: DaywellSchemaV1.self,
+            toVersion: DaywellSchemaV2.self
+        )
+    }
 
-    public static let migrateV2toV3 = MigrationStage.lightweight(
-        fromVersion: DaywellSchemaV2.self,
-        toVersion: DaywellSchemaV3.self
-    )
+    public static var migrateV2toV3: MigrationStage {
+        MigrationStage.lightweight(
+            fromVersion: DaywellSchemaV2.self,
+            toVersion: DaywellSchemaV3.self
+        )
+    }
 
     public static var stages: [MigrationStage] {
         [
