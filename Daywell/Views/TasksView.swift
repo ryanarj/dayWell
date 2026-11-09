@@ -5,6 +5,7 @@ struct TasksView: View {
     let viewModel: DaywellAppViewModel
 
     @State private var showingCreateSheet = false
+    @State private var showingRoutinesSheet = false
     @State private var editingTask: TaskItemSnapshot?
     @State private var taskPendingRemoval: TaskItemSnapshot?
     @State private var isDoneExpanded = false
@@ -96,6 +97,14 @@ struct TasksView: View {
             }
         }
         .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    showingRoutinesSheet = true
+                } label: {
+                    Label("Routines", systemImage: "repeat")
+                }
+                .accessibilityLabel("Routines")
+            }
             ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     showingCreateSheet = true
@@ -104,6 +113,9 @@ struct TasksView: View {
                 }
                 .accessibilityLabel("Add task")
             }
+        }
+        .sheet(isPresented: $showingRoutinesSheet) {
+            RoutinesSheetView(viewModel: viewModel)
         }
         .sheet(isPresented: $showingCreateSheet) {
             TaskEditorSheet(viewModel: viewModel)
@@ -179,6 +191,11 @@ struct TasksView: View {
             onMoveToTomorrow: {
                 viewModel.moveTaskToTomorrow(id: item.task.id)
             },
+            onSkipToday: item.task.routineID != nil
+                ? {
+                    viewModel.skipRoutineInstance(taskID: item.task.id)
+                }
+                : nil,
             onRequestRemove: {
                 taskPendingRemoval = item.task
             }

@@ -335,6 +335,11 @@ struct TodayView: View {
                         onMoveToTomorrow: {
                             viewModel.moveTaskToTomorrow(id: item.task.id)
                         },
+                        onSkipToday: item.task.routineID != nil
+                            ? {
+                                viewModel.skipRoutineInstance(taskID: item.task.id)
+                            }
+                            : nil,
                         onRequestRemove: {
                             taskPendingRemoval = item.task
                         }

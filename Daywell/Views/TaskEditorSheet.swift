@@ -21,6 +21,8 @@ struct TaskEditorSheet: View {
     @State private var effort: Int
     @State private var dateChoice: TaskDateChoice
     @State private var customDate: Date
+    @State private var isReminderEnabled: Bool
+    @State private var reminderDate: Date
     @State private var showingRemoveConfirmation = false
 
     init(viewModel: DaywellAppViewModel, existingTask: TaskItemSnapshot? = nil) {
@@ -29,12 +31,17 @@ struct TaskEditorSheet: View {
 
         let today = viewModel.currentDay
         let tomorrow = today.adding(days: 1)
+        let defaultReminder =
+            Calendar.current.date(bySettingHour: 14, minute: 0, second: 0, of: today.startDate())
+            ?? today.startDate()
 
         if let existingTask {
             _title = State(initialValue: existingTask.title)
             _notes = State(initialValue: existingTask.notes ?? "")
             _priority = State(initialValue: existingTask.priority)
             _effort = State(initialValue: existingTask.effort)
+            _isReminderEnabled = State(initialValue: existingTask.reminderAt != nil)
+            _reminderDate = State(initialValue: existingTask.reminderAt ?? defaultReminder)
 
             if let scheduled = existingTask.scheduledDay {
                 if scheduled == today {
@@ -58,6 +65,8 @@ struct TaskEditorSheet: View {
             _effort = State(initialValue: 2)
             _dateChoice = State(initialValue: .today)
             _customDate = State(initialValue: today.startDate())
+            _isReminderEnabled = State(initialValue: false)
+            _reminderDate = State(initialValue: defaultReminder)
         }
     }
 
@@ -217,6 +226,27 @@ struct TaskEditorSheet: View {
                                 }
                             }
 
+                            VStack(alignment: .leading, spacing: DWSpacing.xs) {
+                                Toggle(
+                                    "Remind me about this task",
+                                    isOn: $isReminderEnabled
+                                )
+                                .font(.dwBody)
+                                .foregroundStyle(Color.dwInk)
+                                .tint(Color.dwSageDeep)
+                                .accessibilityLabel("Task reminder toggle")
+
+                                if isReminderEnabled {
+                                    DatePicker(
+                                        "Reminder time",
+                                        selection: $reminderDate,
+                                        displayedComponents: [.date, .hourAndMinute]
+                                    )
+                                    .font(.dwBody)
+                                    .accessibilityLabel("Task reminder time picker")
+                                }
+                            }
+
                             Button {
                                 let saved = viewModel.saveTask(
                                     editingID: existingTask?.id,
@@ -224,7 +254,8 @@ struct TaskEditorSheet: View {
                                     notes: notes,
                                     priority: priority,
                                     effort: effort,
-                                    scheduledDay: resolvedScheduledDay
+                                    scheduledDay: resolvedScheduledDay,
+                                    reminderAt: isReminderEnabled ? reminderDate : nil
                                 )
                                 if saved {
                                     dismiss()

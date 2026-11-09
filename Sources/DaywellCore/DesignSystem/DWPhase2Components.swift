@@ -273,6 +273,7 @@ public struct TaskRow: View {
     private let onToggleComplete: () -> Void
     private let onEdit: (() -> Void)?
     private let onMoveToTomorrow: (() -> Void)?
+    private let onSkipToday: (() -> Void)?
     private let onRequestRemove: (() -> Void)?
 
     public init(
@@ -285,6 +286,7 @@ public struct TaskRow: View {
         onToggleComplete: @escaping () -> Void,
         onEdit: (() -> Void)? = nil,
         onMoveToTomorrow: (() -> Void)? = nil,
+        onSkipToday: (() -> Void)? = nil,
         onRequestRemove: (() -> Void)? = nil
     ) {
         self.title = title
@@ -296,6 +298,7 @@ public struct TaskRow: View {
         self.onToggleComplete = onToggleComplete
         self.onEdit = onEdit
         self.onMoveToTomorrow = onMoveToTomorrow
+        self.onSkipToday = onSkipToday
         self.onRequestRemove = onRequestRemove
     }
 
@@ -327,6 +330,7 @@ public struct TaskRow: View {
                 OptionalTaskRowActionsModifier(
                     onEdit: onEdit,
                     onMoveToTomorrow: onMoveToTomorrow,
+                    onSkipToday: onSkipToday,
                     onRequestRemove: onRequestRemove
                 )
             )
@@ -364,11 +368,18 @@ public struct TaskRow: View {
                     VStack(alignment: .leading, spacing: DWSpacing.xs) {
                         PriorityBadge(priority: priority)
                         EffortDots(effort: effort)
+                        if !isCompleted, let onSkipToday {
+                            skipTodayButton(action: onSkipToday)
+                        }
                     }
                 } else {
                     HStack(spacing: DWSpacing.sm) {
                         PriorityBadge(priority: priority)
                         EffortDots(effort: effort)
+                        if !isCompleted, let onSkipToday {
+                            Spacer()
+                            skipTodayButton(action: onSkipToday)
+                        }
                     }
                 }
             }
@@ -384,17 +395,37 @@ public struct TaskRow: View {
         )
         .opacity(isCompleted ? 0.72 : 1.0)
     }
+
+    private func skipTodayButton(action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text("Skip today")
+                .font(.dwCaption)
+                .fontWeight(.medium)
+                .foregroundStyle(Color.dwSageDeep)
+                .padding(.horizontal, DWSpacing.sm)
+                .padding(.vertical, DWSpacing.xxs)
+                .frame(minHeight: 32)
+                .background(
+                    Color.dwSurfaceMuted,
+                    in: Capsule()
+                )
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Skip \(title) today")
+    }
 }
 
 private struct OptionalTaskRowActionsModifier: ViewModifier {
     let onEdit: (() -> Void)?
     let onMoveToTomorrow: (() -> Void)?
+    let onSkipToday: (() -> Void)?
     let onRequestRemove: (() -> Void)?
 
     func body(content: Content) -> some View {
         content
             .modifier(SingleAccessibilityActionModifier(name: "Edit task", action: onEdit))
             .modifier(SingleAccessibilityActionModifier(name: "Move to tomorrow", action: onMoveToTomorrow))
+            .modifier(SingleAccessibilityActionModifier(name: "Skip today", action: onSkipToday))
             .modifier(SingleAccessibilityActionModifier(name: "Remove", action: onRequestRemove))
     }
 }
