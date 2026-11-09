@@ -1,9 +1,13 @@
 import DaywellCore
+import SwiftData
 import SwiftUI
 
 struct DaywellRootTabView: View {
     let viewModel: DaywellAppViewModel
+    @Environment(\.modelContext) private var modelContext
     @State private var selectedTab: DWAppTab = .today
+    @State private var prepareViewModel: PrepareViewModel?
+    @State private var reflectViewModel: ReflectViewModel?
     @State private var showingSettings = false
     #if DEBUG
     @State private var showingDesignGallery = false
@@ -18,23 +22,24 @@ struct DaywellRootTabView: View {
                             .navigationTitle(tab.title)
                             .toolbar {
                                 if tab == .today {
-                                    ToolbarItemGroup(placement: .topBarTrailing) {
+                                    ToolbarItem(placement: .topBarLeading) {
                                         Button {
                                             showingSettings = true
                                         } label: {
                                             Label("Settings", systemImage: "gearshape")
                                         }
-                                        .accessibilityLabel("Open Settings")
-
-                                        #if DEBUG
+                                        .accessibilityLabel("Settings")
+                                    }
+                                    #if DEBUG
+                                    ToolbarItem(placement: .topBarTrailing) {
                                         Button {
                                             showingDesignGallery = true
                                         } label: {
                                             Label("Open Design Gallery", systemImage: "paintpalette")
                                         }
                                         .accessibilityLabel("Open Design Gallery")
-                                        #endif
                                     }
+                                    #endif
                                 }
                             }
                     }
@@ -43,8 +48,22 @@ struct DaywellRootTabView: View {
             }
         }
         .tint(Color.dwSageDeep)
+        .onAppear {
+            ensureViewModelsInitialized()
+            viewModel.refresh()
+            prepareViewModel?.reload()
+            reflectViewModel?.reload()
+        }
+        .onChange(of: selectedTab) { _, _ in
+            viewModel.refresh()
+            prepareViewModel?.reload()
+            reflectViewModel?.reload()
+        }
         .sheet(isPresented: $showingSettings) {
-            SettingsSheetView(viewModel: viewModel)
+            SettingsSheetView(
+                viewModel: viewModel,
+                reflectViewModel: reflectViewModel
+            )
         }
         #if DEBUG
         .sheet(isPresented: $showingDesignGallery) {
@@ -53,9 +72,13 @@ struct DaywellRootTabView: View {
         #endif
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
             viewModel.refresh()
+            prepareViewModel?.reload()
+            reflectViewModel?.reload()
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             viewModel.refresh()
+            prepareViewModel?.reload()
+            reflectViewModel?.reload()
         }
     }
 
@@ -63,20 +86,74 @@ struct DaywellRootTabView: View {
     private func tabContent(for tab: DWAppTab) -> some View {
         switch tab {
         case .today:
-            TodayView(viewModel: viewModel)
+            TodayView(
+                viewModel: viewModel,
+                prepareViewModel: prepareViewModel,
+                reflectViewModel: reflectViewModel,
+                onSelectReflectTab: {
+                    selectedTab = .reflect
+                }
+            )
         case .tasks:
             TasksView(viewModel: viewModel)
-        case .prepare, .reflect:
-            ZStack {
+        case .prepare:
+            if let prepareViewModel {
+                PrepareView(viewModel: prepareViewModel)
+            } else {
                 Color.dwCanvas.ignoresSafeArea()
-                EmptyState(
-                    symbolName: tab.systemImage,
-                    title: tab.emptyTitle,
-                    message: tab.emptyMessage
-                )
-                .padding(DWSpacing.screenMargin)
+            }
+        case .reflect:
+            if let reflectViewModel {
+                ReflectView(viewModel: reflectViewModel)
+            } else {
+                Color.dwCanvas.ignoresSafeArea()
             }
         }
+    }
+
+    private func ensureViewModelsInitialized() {
+        guard prepareViewModel == nil || reflectViewModel == nil else { return }
+        let clock = Self.makeClock()
+        let checklistRepo = SwiftDataChecklistRepository(context: modelContext)
+        let checklistService = ChecklistService(
+            repository: checklistRepo,
+            calendar: .current,
+            now: clock
+        )
+        prepareViewModel = PrepareViewModel(
+            service: checklistService,
+            calendar: .current,
+            now: clock
+        )
+
+        let reflectionRepo = SwiftDataReflectionRepository(context: modelContext)
+        let reflectionService = ReflectionService(
+            repository: reflectionRepo,
+            calendar: .current,
+            now: clock
+        )
+        reflectViewModel = ReflectViewModel(
+            service: reflectionService,
+            calendar: .current,
+            now: clock
+        )
+    }
+
+    static func makeClock() -> () -> Date {
+        let args = ProcessInfo.processInfo.arguments
+        if let index = args.firstIndex(of: "-DaywellTestHour"),
+           index + 1 < args.count,
+           let forcedHour = Int(args[index + 1]) {
+            return {
+                let calendar = Calendar.current
+                var comps = calendar.dateComponents([.year, .month, .day], from: Date())
+                comps.hour = forcedHour
+                comps.minute = 0
+                comps.second = 0
+                return calendar.date(from: comps) ?? Date()
+            }
+        }
+        return { Date() }
     }
 }
 

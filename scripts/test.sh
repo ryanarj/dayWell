@@ -16,6 +16,7 @@ echo "==> Generating Daywell.xcodeproj via XcodeGen..."
 xcodegen generate
 
 SIMULATOR_NAME="${DAYWELL_SIMULATOR_NAME:-iPhone 18 Pro}"
+DERIVED_DATA_PATH="${DAYWELL_DERIVED_DATA_PATH:-/tmp/daywell-derived}"
 echo "==> Running Xcode build and UI tests on simulator (${SIMULATOR_NAME})..."
 SWIFTPM_MODULECACHE_OVERRIDE=/tmp/swiftpm-module-cache \
   xcodebuild test \
@@ -23,7 +24,7 @@ SWIFTPM_MODULECACHE_OVERRIDE=/tmp/swiftpm-module-cache \
   -project Daywell.xcodeproj \
   -scheme Daywell \
   -destination "platform=iOS Simulator,name=${SIMULATOR_NAME}" \
-  -derivedDataPath /tmp/daywell-derived \
+  -derivedDataPath "${DERIVED_DATA_PATH}" \
   CLANG_MODULE_CACHE_PATH=/tmp/clang-module-cache \
   OTHER_SWIFT_FLAGS='$(inherited) -disable-sandbox' \
   ARCHS=arm64 \

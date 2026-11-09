@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsSheetView: View {
     @Environment(\.dismiss) private var dismiss
     let viewModel: DaywellAppViewModel
+    var reflectViewModel: ReflectViewModel? = nil
 
     var body: some View {
         NavigationStack {
@@ -51,6 +52,25 @@ struct SettingsSheetView: View {
                             }
                             .tint(Color.dwSageDeep)
                             .accessibilityLabel("Effort budget hint setting")
+                        }
+                    }
+
+                    if let reflectViewModel {
+                        DWCard(
+                            title: "Reflect",
+                            subtitle: "Gentle evening suggestion on Today after 5:00 PM."
+                        ) {
+                            Toggle(
+                                "Evening reflection prompt",
+                                isOn: Binding(
+                                    get: { reflectViewModel.isEveningPromptEnabled },
+                                    set: { reflectViewModel.setEveningPromptEnabled($0) }
+                                )
+                            )
+                            .font(.dwBody)
+                            .foregroundStyle(Color.dwInk)
+                            .tint(Color.dwSageDeep)
+                            .accessibilityLabel("Evening reflection prompt toggle")
                         }
                     }
                 }

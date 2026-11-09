@@ -242,6 +242,7 @@ private struct DWGlassModifier<S: Shape>: ViewModifier {
     let shape: S
 
     func body(content: Content) -> some View {
+#if compiler(>=6.2)
         if reduceTransparency {
             content
                 .background(Color.dwSurface, in: shape)
@@ -254,6 +255,18 @@ private struct DWGlassModifier<S: Shape>: ViewModifier {
                 .overlay(shape.stroke(.white.opacity(0.25), lineWidth: 0.5))
                 .shadow(color: .black.opacity(0.08), radius: 12, y: 6)
         }
+#else
+        if reduceTransparency {
+            content
+                .background(Color.dwSurface, in: shape)
+                .overlay(shape.stroke(Color.dwHairline, lineWidth: 1))
+        } else {
+            content
+                .background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.25), lineWidth: 0.5))
+                .shadow(color: .black.opacity(0.08), radius: 12, y: 6)
+        }
+#endif
     }
 }
 

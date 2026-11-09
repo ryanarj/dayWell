@@ -230,6 +230,96 @@ public struct EmptyState: View {
     }
 }
 
+public struct GentleBanner: View {
+    public let symbolName: String
+    public let title: String
+    public let message: String?
+    public let actionTitle: String?
+    public var subtitle: String? { message }
+    public var primaryActionTitle: String? { actionTitle }
+    private let onAction: (() -> Void)?
+    private let onDismiss: (() -> Void)?
+
+    public init(
+        symbolName: String,
+        title: String,
+        message: String? = nil,
+        actionTitle: String,
+        onAction: @escaping () -> Void,
+        onDismiss: @escaping () -> Void
+    ) {
+        self.symbolName = symbolName
+        self.title = title
+        self.message = message
+        self.actionTitle = actionTitle
+        self.onAction = onAction
+        self.onDismiss = onDismiss
+    }
+
+    public init(
+        title: String,
+        subtitle: String? = nil,
+        primaryActionTitle: String? = nil,
+        onPrimaryAction: (() -> Void)? = nil,
+        onDismiss: (() -> Void)? = nil
+    ) {
+        self.symbolName = "leaf"
+        self.title = title
+        self.message = subtitle
+        self.actionTitle = primaryActionTitle
+        self.onAction = onPrimaryAction
+        self.onDismiss = onDismiss
+    }
+
+    public var body: some View {
+        DWCard {
+            VStack(alignment: .leading, spacing: DWSpacing.sm) {
+                HStack(alignment: .top, spacing: DWSpacing.sm) {
+                    Image(systemName: symbolName)
+                        .font(.dwHeadline)
+                        .symbolRenderingMode(.hierarchical)
+                        .foregroundStyle(Color.dwSageDeep)
+                        .accessibilityHidden(true)
+
+                    VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                        Text(title)
+                            .font(.dwHeadline)
+                            .foregroundStyle(Color.dwInk)
+
+                        if let message {
+                            Text(message)
+                                .font(.dwBody)
+                                .foregroundStyle(Color.dwInkSoft)
+                        }
+                    }
+
+                    Spacer(minLength: DWSpacing.xs)
+                }
+
+                if let actionTitle, let onAction {
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: DWSpacing.sm) {
+                            DWButton(actionTitle, style: .primary, action: onAction)
+                            if let onDismiss {
+                                DWButton("Not right now", style: .quiet, action: onDismiss)
+                            }
+                        }
+                        VStack(alignment: .leading, spacing: DWSpacing.xs) {
+                            DWButton(actionTitle, style: .primary, action: onAction)
+                            if let onDismiss {
+                                DWButton("Not right now", style: .quiet, action: onDismiss)
+                            }
+                        }
+                    }
+                } else if let onDismiss {
+                    DWButton("Not right now", style: .quiet, action: onDismiss)
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+}
+
 #Preview("DWCard") {
     ZStack {
         Color.dwCanvas.ignoresSafeArea()

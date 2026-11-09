@@ -3,6 +3,9 @@ import SwiftUI
 
 struct TodayView: View {
     let viewModel: DaywellAppViewModel
+    var prepareViewModel: PrepareViewModel? = nil
+    var reflectViewModel: ReflectViewModel? = nil
+    var onSelectReflectTab: (() -> Void)? = nil
 
     @State private var showingEnergySheet = false
     @State private var showingQuickAddSheet = false
@@ -29,6 +32,59 @@ struct TodayView: View {
                         Text(snapshot.greeting.subtext)
                             .font(.dwBody)
                             .foregroundStyle(Color.dwInkSoft)
+                    }
+
+                    // DW-REFL-003 Evening reflection prompt
+                    if let reflectViewModel, reflectViewModel.shouldShowEveningPrompt {
+                        GentleBanner(
+                            symbolName: DWAppTab.reflect.systemImage,
+                            title: "A moment to reflect?",
+                            message: "Whenever you're ready, jot down a quiet note about today.",
+                            actionTitle: "Reflect",
+                            onAction: {
+                                onSelectReflectTab?()
+                            },
+                            onDismiss: {
+                                reflectViewModel.dismissEveningPrompt()
+                            }
+                        )
+                    }
+
+                    // DW-PREP-004 Linked checklists for today
+                    if let prepareViewModel, !prepareViewModel.todayChecklists.isEmpty {
+                        DWCard(
+                            title: "Linked checklists for today",
+                            subtitle: "Lists attached to today or today's tasks."
+                        ) {
+                            VStack(alignment: .leading, spacing: DWSpacing.sm) {
+                                ForEach(prepareViewModel.todayChecklists) { checklist in
+                                    NavigationLink {
+                                        ChecklistDetailView(
+                                            checklistID: checklist.id,
+                                            viewModel: prepareViewModel
+                                        )
+                                    } label: {
+                                        HStack {
+                                            VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                                                Text(checklist.title)
+                                                    .font(.dwHeadline)
+                                                    .foregroundStyle(Color.dwInk)
+                                                let checked = checklist.activeRun?.checkedItemIDs.count ?? 0
+                                                Text("\(checked) of \(checklist.items.count) checked")
+                                                    .font(.dwCaption)
+                                                    .foregroundStyle(Color.dwInkSoft)
+                                            }
+                                            Spacer()
+                                            Image(systemName: "chevron.right")
+                                                .font(.dwCaption)
+                                                .foregroundStyle(Color.dwInkSoft)
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+                                    .accessibilityLabel("Open linked checklist \(checklist.title)")
+                                }
+                            }
+                        }
                     }
 
                     // DW-TODAY-002 Energy card

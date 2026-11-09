@@ -9,12 +9,15 @@ struct DaywellApp: App {
 
     init() {
         let args = ProcessInfo.processInfo.arguments
-        let useInMemory = args.contains("--uitesting-in-memory")
+        let useInMemory = args.contains("--uitesting-in-memory") || args.contains("-DaywellInMemoryStore")
         let openedState = DaywellStore.openWithRecovery(inMemory: useInMemory)
         self.storeState = openedState
 
         if case .ready(let container) = openedState {
-            let vm = DaywellAppViewModel(container: container)
+            let vm = DaywellAppViewModel(
+                container: container,
+                now: DaywellRootTabView.makeClock()
+            )
             if args.contains("--uitesting-seed-earlier-task") {
                 vm.seedEarlierUnfinishedTaskForUITesting()
             }
