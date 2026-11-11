@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-public struct ChecklistItemSnapshot: Equatable, Sendable, Identifiable {
+public struct ChecklistItemSnapshot: Equatable, Sendable, Identifiable, Codable {
     public let id: UUID
     public let checklistID: UUID
     public let title: String
@@ -20,7 +20,7 @@ public struct ChecklistItemSnapshot: Equatable, Sendable, Identifiable {
     }
 }
 
-public struct ChecklistRunSnapshot: Equatable, Sendable, Identifiable {
+public struct ChecklistRunSnapshot: Equatable, Sendable, Identifiable, Codable {
     public let id: UUID
     public let checklistID: UUID
     public let day: LocalDay?
@@ -48,7 +48,7 @@ public struct ChecklistRunSnapshot: Equatable, Sendable, Identifiable {
     }
 }
 
-public struct ChecklistSnapshot: Equatable, Sendable, Identifiable {
+public struct ChecklistSnapshot: Equatable, Sendable, Identifiable, Codable {
     public let id: UUID
     public let title: String
     public let summary: String?

@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-public struct EnergyEntrySnapshot: Equatable, Sendable, Identifiable {
+public struct EnergyEntrySnapshot: Equatable, Sendable, Identifiable, Codable {
     public let id: UUID
     public let day: LocalDay
     public let level: Int

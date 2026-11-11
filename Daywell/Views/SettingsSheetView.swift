@@ -7,6 +7,11 @@ struct SettingsSheetView: View {
     var reflectViewModel: ReflectViewModel? = nil
 
     @State private var reminderTime: Date
+    @State private var showingExportSheet = false
+    @State private var showingImportSheet = false
+    @State private var showingFirstDeleteConfirm = false
+    @State private var showingSecondDeleteConfirm = false
+    @State private var showingOnboardingReview = false
 
     init(
         viewModel: DaywellAppViewModel,
@@ -213,11 +218,153 @@ struct SettingsSheetView: View {
                             .accessibilityLabel("Hide details when locked toggle")
                         }
                     }
+
+                    // DW-PRIV-004 & DW-PRIV-005 Privacy & Backup
+                    DWCard(
+                        title: "Privacy & Backup",
+                        subtitle: "Your data stays on this iPhone. No cloud accounts, ever."
+                    ) {
+                        VStack(alignment: .leading, spacing: DWSpacing.md) {
+                            Toggle(
+                                isOn: Binding(
+                                    get: { viewModel.isAppLockEnabled },
+                                    set: { viewModel.setAppLockEnabled($0) }
+                                )
+                            ) {
+                                VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                                    Text("App lock")
+                                        .font(.dwHeadline)
+                                        .foregroundStyle(Color.dwInk)
+                                    Text("Require Face ID, Touch ID, or passcode when returning after 1 minute in the background.")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                            }
+                            .tint(Color.dwSageDeep)
+                            .accessibilityLabel("App lock toggle")
+
+                            Divider()
+
+                            Button {
+                                showingExportSheet = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "square.and.arrow.up")
+                                    Text("Export encrypted backup")
+                                        .font(.dwBody)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                                .foregroundStyle(Color.dwInk)
+                            }
+                            .accessibilityLabel("Export encrypted backup button")
+
+                            Divider()
+
+                            Button {
+                                showingImportSheet = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "square.and.arrow.down")
+                                    Text("Import encrypted backup")
+                                        .font(.dwBody)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                                .foregroundStyle(Color.dwInk)
+                            }
+                            .accessibilityLabel("Import encrypted backup button")
+                        }
+                    }
+
+                    // DW-UX-001 About Daywell
+                    DWCard(
+                        title: "About Daywell",
+                        subtitle: "Designed for gentle, steady days."
+                    ) {
+                        VStack(alignment: .leading, spacing: DWSpacing.md) {
+                            Button {
+                                showingOnboardingReview = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "info.circle")
+                                    Text("View onboarding guide")
+                                        .font(.dwBody)
+                                    Spacer()
+                                    Image(systemName: "chevron.right")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                                .foregroundStyle(Color.dwInk)
+                            }
+                            .accessibilityLabel("View onboarding guide button")
+
+                            Divider()
+
+                            VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                                Text("Privacy guarantee")
+                                    .font(.dwHeadline)
+                                    .foregroundStyle(Color.dwInk)
+                                Text("No third-party trackers, no advertising, and zero network calls. Everything is encrypted on device using Apple Data Protection.")
+                                    .font(.dwCaption)
+                                    .foregroundStyle(Color.dwInkSoft)
+                            }
+                        }
+                    }
+
+                    // DW-PRIV-006 Delete All Data
+                    DWCard(
+                        title: "Reset",
+                        subtitle: "Permanently erase Daywell data from this iPhone."
+                    ) {
+                        Button(role: .destructive) {
+                            showingFirstDeleteConfirm = true
+                        } label: {
+                            HStack {
+                                Image(systemName: "trash")
+                                Text("Delete all my data")
+                                    .font(.dwBody)
+                                Spacer()
+                            }
+                            .foregroundStyle(Color.dwClay)
+                        }
+                        .accessibilityLabel("Delete all my data button")
+                    }
                 }
                 .padding(DWSpacing.screenMargin)
             }
             .background(Color.dwCanvas.ignoresSafeArea())
             .navigationTitle("Settings")
+            .sheet(isPresented: $showingExportSheet) {
+                BackupExportSheetView(viewModel: viewModel)
+            }
+            .sheet(isPresented: $showingImportSheet) {
+                BackupImportSheetView(viewModel: viewModel)
+            }
+            .sheet(isPresented: $showingOnboardingReview) {
+                OnboardingView(isReviewMode: true)
+            }
+            .alert("Delete all my data?", isPresented: $showingFirstDeleteConfirm) {
+                Button("Delete all data", role: .destructive) {
+                    showingSecondDeleteConfirm = true
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This will remove all tasks, reflections, routines, and checklists from this iPhone.")
+            }
+            .alert("Are you completely sure?", isPresented: $showingSecondDeleteConfirm) {
+                Button("Permanently delete everything", role: .destructive) {
+                    try? viewModel.resetAllData()
+                    dismiss()
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This action cannot be undone. All Daywell data will be permanently cleared and onboarding will be reset.")
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done") {

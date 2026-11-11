@@ -94,6 +94,14 @@ public struct DWButton: View {
         self.action = action
     }
 
+    public init(
+        _ title: String,
+        style: DWButtonStyleKind,
+        action: @escaping () -> Void
+    ) {
+        self.init(title, systemImage: nil, style: style, action: action)
+    }
+
     public var body: some View {
         Button(action: action) {
             HStack(spacing: DWSpacing.xs) {

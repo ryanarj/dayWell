@@ -29,9 +29,12 @@ final class DaywellAppViewModel {
     private let taskRepository: (any TaskRepositoryProtocol)?
     private let checklistRepository: (any ChecklistRepositoryProtocol)?
     private let spotlightService: SpotlightIndexingService
+    private let backupService: DaywellBackupService?
+    private let dataResetService: DataResetService?
     private let calendar: Calendar
     private let now: () -> Date
 
+    let appLockManager: AppLockManager
     var selectedTab: DWAppTab = .today
     private(set) var todaySnapshot: TodaySnapshot
     private(set) var taskSections: TaskScreenSections
@@ -39,6 +42,8 @@ final class DaywellAppViewModel {
     private(set) var isEffortBudgetHintEnabled: Bool = true
     private(set) var isSpotlightEnabled: Bool = true
     private(set) var isWidgetRedactionEnabled: Bool = true
+    private(set) var isAppLockEnabled: Bool = false
+    private(set) var onboardingCompleted: Bool = false
     private(set) var reminderSettings: ReminderSettingsSnapshot = ReminderSettingsSnapshot(
         isEnergyReminderEnabled: false,
         energyReminderTime: nil,
@@ -59,6 +64,9 @@ final class DaywellAppViewModel {
         taskRepository: (any TaskRepositoryProtocol)? = nil,
         checklistRepository: (any ChecklistRepositoryProtocol)? = nil,
         spotlightService: SpotlightIndexingService = SpotlightIndexingService(),
+        backupService: DaywellBackupService? = nil,
+        dataResetService: DataResetService? = nil,
+        appLockManager: AppLockManager = AppLockManager(),
         calendar: Calendar = .current,
         now: @escaping () -> Date = { Date() }
     ) {
@@ -72,6 +80,9 @@ final class DaywellAppViewModel {
         self.taskRepository = taskRepository
         self.checklistRepository = checklistRepository
         self.spotlightService = spotlightService
+        self.backupService = backupService
+        self.dataResetService = dataResetService
+        self.appLockManager = appLockManager
         self.calendar = calendar
         self.now = now
 
@@ -149,6 +160,17 @@ final class DaywellAppViewModel {
         )
         let checklistRepo = SwiftDataChecklistRepository(context: context)
         let spotlightService = SpotlightIndexingService()
+        let backupService = DaywellBackupService(context: context)
+        let dataResetService = DataResetService(
+            context: context,
+            settingsRepository: settingsRepo,
+            notificationScheduler: scheduler,
+            onWidgetsReload: {
+                #if canImport(WidgetKit)
+                WidgetCenter.shared.reloadAllTimelines()
+                #endif
+            }
+        )
 
         self.init(
             energyService: energyService,
@@ -161,6 +183,8 @@ final class DaywellAppViewModel {
             taskRepository: taskRepo,
             checklistRepository: checklistRepo,
             spotlightService: spotlightService,
+            backupService: backupService,
+            dataResetService: dataResetService,
             calendar: calendar,
             now: now
         )
@@ -187,6 +211,9 @@ final class DaywellAppViewModel {
                 let settings = try settingsRepo.settings()
                 isSpotlightEnabled = settings.spotlightEnabled
                 isWidgetRedactionEnabled = settings.widgetRedaction
+                isAppLockEnabled = settings.appLockEnabled
+                appLockManager.isAppLockEnabled = settings.appLockEnabled
+                onboardingCompleted = settings.onboardingCompleted
 
                 if let taskRepo = taskRepository, let checklistRepo = checklistRepository {
                     let tasks = try taskRepo.fetchAll()
@@ -520,5 +547,55 @@ final class DaywellAppViewModel {
             scheduledDay: yesterday
         )
         refresh()
+    }
+
+    // MARK: - Phase 6: Privacy, Backup, App Lock, Onboarding
+
+    func setAppLockEnabled(_ enabled: Bool) {
+        do {
+            try settingsRepository?.update { $0.appLockEnabled = enabled }
+            appLockManager.isAppLockEnabled = enabled
+            isAppLockEnabled = enabled
+        } catch {
+            errorMessage = "We couldn't update App Lock setting right now."
+        }
+    }
+
+    func completeOnboarding() {
+        do {
+            try settingsRepository?.update { $0.onboardingCompleted = true }
+            onboardingCompleted = true
+        } catch {
+            errorMessage = "We couldn't complete onboarding right now."
+        }
+    }
+
+    func exportEncryptedBackup(password: String) throws -> Data {
+        guard let backupService else {
+            throw DaywellBackupError.invalidFormat
+        }
+        return try backupService.exportEncrypted(password: password)
+    }
+
+    func importEncryptedBackup(data: Data, password: String, mode: ImportMode) throws {
+        guard let backupService else {
+            throw DaywellBackupError.invalidFormat
+        }
+        try backupService.importEncrypted(data: data, password: password, mode: mode)
+        refresh()
+    }
+
+    func resetAllData() throws {
+        try dataResetService?.resetAllData()
+        refresh()
+    }
+
+    func authenticateAppLock() async -> Bool {
+        do {
+            _ = try await appLockManager.authenticate()
+            return true
+        } catch {
+            return false
+        }
     }
 }
