@@ -38,23 +38,47 @@ public struct AddTaskIntent: AppIntent {
     }
 }
 
+public enum EnergyLevelChoice: Int, AppEnum, Sendable {
+    case resting = 1
+    case low = 2
+    case some = 3
+    case good = 4
+    case bright = 5
+
+    public static let typeDisplayRepresentation: TypeDisplayRepresentation = "Energy Level"
+
+    public static let caseDisplayRepresentations: [EnergyLevelChoice: DisplayRepresentation] = [
+        .resting: DisplayRepresentation(title: "1", subtitle: "Resting"),
+        .low: DisplayRepresentation(title: "2", subtitle: "Low"),
+        .some: DisplayRepresentation(title: "3", subtitle: "Some"),
+        .good: DisplayRepresentation(title: "4", subtitle: "Good"),
+        .bright: DisplayRepresentation(title: "5", subtitle: "Bright")
+    ]
+}
+
 public struct SetEnergyIntent: AppIntent {
     public static let title: LocalizedStringResource = "Set Daywell energy"
     public static let description = IntentDescription("Records today's energy level in Daywell (1 to 5).")
 
     @Parameter(title: "Energy Level")
-    public var level: Int
+    public var level: EnergyLevelChoice
 
-    public init() {}
+    public init() {
+        self.level = .some
+    }
 
     public init(level: Int) {
-        self.level = level
+        self.level = EnergyLevelChoice(rawValue: level) ?? .some
+    }
+
+    public init(choice: EnergyLevelChoice) {
+        self.level = choice
     }
 
     @MainActor
     public func perform() async throws -> some IntentResult & ProvidesDialog {
         let service = try DaywellIntentDependencies.makeService()
-        let entry = try service.setEnergy(level: level)
+        let entry = try service.setEnergy(level: level.rawValue)
         return .result(dialog: "Set today's energy to \(entry.level).")
     }
 }
