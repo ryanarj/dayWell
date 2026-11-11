@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 
-public struct TaskItemSnapshot: Equatable, Sendable, Identifiable {
+public struct TaskItemSnapshot: Equatable, Sendable, Identifiable, Codable {
     public let id: UUID
     public let title: String
     public let notes: String?
