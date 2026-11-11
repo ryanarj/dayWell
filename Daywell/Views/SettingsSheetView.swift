@@ -168,6 +168,51 @@ struct SettingsSheetView: View {
                             .accessibilityLabel("Evening reflection prompt toggle")
                         }
                     }
+
+                    DWCard(
+                        title: "Spotlight & Widgets",
+                        subtitle: "On-device search and Lock Screen widgets."
+                    ) {
+                        VStack(alignment: .leading, spacing: DWSpacing.md) {
+                            Toggle(
+                                isOn: Binding(
+                                    get: { viewModel.isSpotlightEnabled },
+                                    set: { viewModel.setSpotlightEnabled($0) }
+                                )
+                            ) {
+                                VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                                    Text("On-device Spotlight search")
+                                        .font(.dwHeadline)
+                                        .foregroundStyle(Color.dwInk)
+                                    Text("Search tasks and checklists from Spotlight. Turning this off removes them from the search index.")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                            }
+                            .tint(Color.dwSageDeep)
+                            .accessibilityLabel("On-device Spotlight search toggle")
+
+                            Divider()
+
+                            Toggle(
+                                isOn: Binding(
+                                    get: { viewModel.isWidgetRedactionEnabled },
+                                    set: { viewModel.setWidgetRedactionEnabled($0) }
+                                )
+                            ) {
+                                VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                                    Text("Hide details when locked")
+                                        .font(.dwHeadline)
+                                        .foregroundStyle(Color.dwInk)
+                                    Text("Redacts task titles and details on Lock Screen widgets when your iPhone is locked.")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                            }
+                            .tint(Color.dwSageDeep)
+                            .accessibilityLabel("Hide details when locked toggle")
+                        }
+                    }
                 }
                 .padding(DWSpacing.screenMargin)
             }
