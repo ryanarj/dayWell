@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 import SwiftData
 
-public enum ImportMode: Sendable {
+public enum ImportMode: Hashable, Sendable {
     case replace
     case merge
 }
