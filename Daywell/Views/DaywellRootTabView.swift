@@ -1,11 +1,13 @@
 import DaywellCore
 import SwiftData
 import SwiftUI
+#if canImport(CoreSpotlight)
+import CoreSpotlight
+#endif
 
 struct DaywellRootTabView: View {
-    let viewModel: DaywellAppViewModel
+    @Bindable var viewModel: DaywellAppViewModel
     @Environment(\.modelContext) private var modelContext
-    @State private var selectedTab: DWAppTab = .today
     @State private var prepareViewModel: PrepareViewModel?
     @State private var reflectViewModel: ReflectViewModel?
     @State private var showingSettings = false
@@ -14,7 +16,7 @@ struct DaywellRootTabView: View {
     #endif
 
     var body: some View {
-        TabView(selection: $selectedTab) {
+        TabView(selection: $viewModel.selectedTab) {
             ForEach(DWAppTab.allCases) { tab in
                 Tab(tab.title, systemImage: tab.systemImage, value: tab) {
                     NavigationStack {
@@ -54,11 +56,21 @@ struct DaywellRootTabView: View {
             prepareViewModel?.reload()
             reflectViewModel?.reload()
         }
-        .onChange(of: selectedTab) { _, _ in
+        .onChange(of: viewModel.selectedTab) { _, _ in
             viewModel.refresh()
             prepareViewModel?.reload()
             reflectViewModel?.reload()
         }
+        .onOpenURL { url in
+            viewModel.handleOpenURL(url)
+        }
+        #if canImport(CoreSpotlight)
+        .onContinueUserActivity(CSSearchableItemActionType) { activity in
+            if let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {
+                viewModel.handleSpotlightIdentifier(identifier)
+            }
+        }
+        #endif
         .sheet(isPresented: $showingSettings) {
             SettingsSheetView(
                 viewModel: viewModel,
@@ -91,7 +103,7 @@ struct DaywellRootTabView: View {
                 prepareViewModel: prepareViewModel,
                 reflectViewModel: reflectViewModel,
                 onSelectReflectTab: {
-                    selectedTab = .reflect
+                    viewModel.selectedTab = .reflect
                 }
             )
         case .tasks:

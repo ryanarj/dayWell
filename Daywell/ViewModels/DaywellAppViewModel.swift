@@ -2,6 +2,9 @@ import DaywellCore
 import Foundation
 import Observation
 import SwiftData
+#if canImport(WidgetKit)
+import WidgetKit
+#endif
 
 extension TaskPriority {
     var designStyle: DWPriorityStyle {
@@ -22,13 +25,20 @@ final class DaywellAppViewModel {
     private let reminderService: ReminderService
     private let routineService: RoutineService
     private let helperService: HelperService
+    private let settingsRepository: (any SettingsRepositoryProtocol)?
+    private let taskRepository: (any TaskRepositoryProtocol)?
+    private let checklistRepository: (any ChecklistRepositoryProtocol)?
+    private let spotlightService: SpotlightIndexingService
     private let calendar: Calendar
     private let now: () -> Date
 
+    var selectedTab: DWAppTab = .today
     private(set) var todaySnapshot: TodaySnapshot
     private(set) var taskSections: TaskScreenSections
     private(set) var energyHistory: [EnergyHistoryDay] = []
     private(set) var isEffortBudgetHintEnabled: Bool = true
+    private(set) var isSpotlightEnabled: Bool = true
+    private(set) var isWidgetRedactionEnabled: Bool = true
     private(set) var reminderSettings: ReminderSettingsSnapshot = ReminderSettingsSnapshot(
         isEnergyReminderEnabled: false,
         energyReminderTime: nil,
@@ -45,6 +55,10 @@ final class DaywellAppViewModel {
         reminderService: ReminderService,
         routineService: RoutineService,
         helperService: HelperService,
+        settingsRepository: (any SettingsRepositoryProtocol)? = nil,
+        taskRepository: (any TaskRepositoryProtocol)? = nil,
+        checklistRepository: (any ChecklistRepositoryProtocol)? = nil,
+        spotlightService: SpotlightIndexingService = SpotlightIndexingService(),
         calendar: Calendar = .current,
         now: @escaping () -> Date = { Date() }
     ) {
@@ -54,6 +68,10 @@ final class DaywellAppViewModel {
         self.reminderService = reminderService
         self.routineService = routineService
         self.helperService = helperService
+        self.settingsRepository = settingsRepository
+        self.taskRepository = taskRepository
+        self.checklistRepository = checklistRepository
+        self.spotlightService = spotlightService
         self.calendar = calendar
         self.now = now
 
@@ -129,6 +147,9 @@ final class DaywellAppViewModel {
             repository: helperRepo,
             now: now
         )
+        let checklistRepo = SwiftDataChecklistRepository(context: context)
+        let spotlightService = SpotlightIndexingService()
+
         self.init(
             energyService: energyService,
             taskService: taskService,
@@ -136,6 +157,10 @@ final class DaywellAppViewModel {
             reminderService: reminderService,
             routineService: routineService,
             helperService: helperService,
+            settingsRepository: settingsRepo,
+            taskRepository: taskRepo,
+            checklistRepository: checklistRepo,
+            spotlightService: spotlightService,
             calendar: calendar,
             now: now
         )
@@ -157,6 +182,23 @@ final class DaywellAppViewModel {
             reminderSettings = try reminderService.reminderSettings()
             routines = try routineService.allRoutines()
             helperSections = try helperService.requestSections()
+
+            if let settingsRepo = settingsRepository {
+                let settings = try settingsRepo.settings()
+                isSpotlightEnabled = settings.spotlightEnabled
+                isWidgetRedactionEnabled = settings.widgetRedaction
+
+                if let taskRepo = taskRepository, let checklistRepo = checklistRepository {
+                    let tasks = try taskRepo.fetchAll()
+                    let checklists = try checklistRepo.allChecklists()
+                    try? spotlightService.syncAll(tasks: tasks, checklists: checklists, isEnabled: isSpotlightEnabled)
+                }
+            }
+
+            #if canImport(WidgetKit)
+            WidgetCenter.shared.reloadAllTimelines()
+            #endif
+
             errorMessage = nil
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -364,6 +406,51 @@ final class DaywellAppViewModel {
             refresh()
         } catch {
             errorMessage = "We couldn't skip that routine right now."
+        }
+    }
+
+    // MARK: - Phase 5: System Integrations (Spotlight, Widgets, Deep Links)
+
+    func setSpotlightEnabled(_ enabled: Bool) {
+        do {
+            if let settingsRepo = settingsRepository {
+                try settingsRepo.update { $0.spotlightEnabled = enabled }
+            }
+            refresh()
+        } catch {
+            errorMessage = "We couldn't update Spotlight search right now."
+        }
+    }
+
+    func setWidgetRedactionEnabled(_ enabled: Bool) {
+        do {
+            if let settingsRepo = settingsRepository {
+                try settingsRepo.update { $0.widgetRedaction = enabled }
+            }
+            refresh()
+        } catch {
+            errorMessage = "We couldn't update widget privacy right now."
+        }
+    }
+
+    func handleOpenURL(_ url: URL) {
+        if let link = SpotlightDeepLink.parse(url: url) {
+            handleDeepLink(link)
+        }
+    }
+
+    func handleSpotlightIdentifier(_ identifier: String) {
+        if let link = SpotlightDeepLink.parse(identifier: identifier) {
+            handleDeepLink(link)
+        }
+    }
+
+    func handleDeepLink(_ link: SpotlightDeepLink) {
+        switch link {
+        case .task:
+            selectedTab = .tasks
+        case .checklist:
+            selectedTab = .prepare
         }
     }
 
