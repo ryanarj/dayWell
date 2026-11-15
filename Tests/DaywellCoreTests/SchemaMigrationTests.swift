@@ -305,4 +305,58 @@ struct SchemaMigrationTests {
             }
         )
     }
+
+    @Test("DW-FND-004 DaywellSchemaV1_1 migrates to DaywellSchemaV4 preserving AppSettings and tasks")
+    @MainActor
+    func schemaV1_1MigratesToV4() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "DaywellMigrationV1_1Test-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let day = try LocalDay(isoString: "2026-11-14")
+        let taskID = UUID()
+
+        try MigrationTestHarness.seedAndReopen(
+            storeDirectory: tempDir,
+            fromSchema: DaywellSchemaV1_1.self,
+            toSchema: DaywellSchemaV4.self,
+            migrationPlan: DaywellMigrationPlan.self,
+            seed: { context in
+                let task = DaywellSchemaV1_1.TaskItem(
+                    id: taskID,
+                    title: "Rest and recover",
+                    priority: .essential,
+                    effort: 1,
+                    scheduledDay: day
+                )
+                let energy = DaywellSchemaV1_1.EnergyEntry(day: day, level: 2)
+                let settings = DaywellSchemaV1_1.AppSettings(
+                    gentleDayFor: day,
+                    effortBudgetHintEnabled: false,
+                    bringForwardDismissedFor: day
+                )
+                context.insert(task)
+                context.insert(energy)
+                context.insert(settings)
+                try context.save()
+            },
+            verify: { context in
+                let tasks = try context.fetch(FetchDescriptor<DaywellSchemaV4.TaskItem>())
+                #expect(tasks.count == 1)
+                #expect(tasks.first?.id == taskID)
+                #expect(tasks.first?.title == "Rest and recover")
+
+                let energyEntries = try context.fetch(FetchDescriptor<DaywellSchemaV4.EnergyEntry>())
+                #expect(energyEntries.count == 1)
+                #expect(energyEntries.first?.level == 2)
+
+                let settingsList = try context.fetch(FetchDescriptor<DaywellSchemaV4.AppSettings>())
+                #expect(settingsList.count == 1)
+                let settings = try #require(settingsList.first)
+                #expect(settings.effortBudgetHintEnabled == false)
+                #expect(settings.gentleDayFor == day.rawValue)
+                #expect(settings.bringForwardDismissedFor == day.rawValue)
+            }
+        )
+    }
 }

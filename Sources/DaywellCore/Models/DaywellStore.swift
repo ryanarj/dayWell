@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import os
 
 public struct DaywellStoreEnvironment: Sendable {
     public var appGroupURL: @Sendable () -> URL?
@@ -140,6 +141,8 @@ public enum DaywellStore {
         }
     }
 
+    private static let logger = Logger(subsystem: "app.daywell", category: "store")
+
     public static func openWithRecovery(
         inMemory: Bool = false,
         environment: DaywellStoreEnvironment = .live
@@ -148,9 +151,18 @@ public enum DaywellStore {
             let container = try make(inMemory: inMemory, environment: environment)
             return .ready(container)
         } catch {
+            logger.error("DaywellStore open failed: \(error.localizedDescription, privacy: .public)")
             return .recoveryRequired(
-                message: "We couldn't open your saved data right now. Your information is still safely on this iPhone and has not been removed."
+                message: "We couldn't open your saved data right now (\(error.localizedDescription)). Your information is still safely on this iPhone and has not been removed."
             )
+        }
+    }
+
+    public static func purgeStore(environment: DaywellStoreEnvironment = .live) throws {
+        let location = try resolveStoreLocation(environment: environment)
+        let fileManager = FileManager.default
+        if fileManager.fileExists(atPath: location.directoryURL.path()) {
+            try fileManager.removeItem(at: location.directoryURL)
         }
     }
 
