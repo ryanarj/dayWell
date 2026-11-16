@@ -10,6 +10,9 @@ struct DaywellApp: App {
     @State private var showingRecoveryResetAlert = false
 
     init() {
+        #if canImport(UIKit)
+        DWNavigationBarAppearance.configure()
+        #endif
         let args = ProcessInfo.processInfo.arguments
         let useInMemory = args.contains("--uitesting-in-memory") || args.contains("-DaywellInMemoryStore")
         let openedState = DaywellStore.openWithRecovery(inMemory: useInMemory)
