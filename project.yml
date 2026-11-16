@@ -17,6 +17,8 @@ settings:
     CODE_SIGN_STYLE: Automatic
     CURRENT_PROJECT_VERSION: "1"
     MARKETING_VERSION: "1.0.0"
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
 
 packages:
   DaywellCore:
@@ -37,13 +39,14 @@ targets:
       properties:
         CFBundleDisplayName: Daywell
         UILaunchScreen:
-          UIColorName: ""
+          UIColorName: "dwCanvas"
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.daywell.Daywell
         GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 
   DaywellWidgets:
     type: app-extension

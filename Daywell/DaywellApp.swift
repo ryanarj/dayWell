@@ -6,13 +6,14 @@ import SwiftUI
 struct DaywellApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @State private var appViewModel: DaywellAppViewModel?
-    private let storeState: DaywellStoreOpenState
+    @State private var storeState: DaywellStoreOpenState
+    @State private var showingRecoveryResetAlert = false
 
     init() {
         let args = ProcessInfo.processInfo.arguments
         let useInMemory = args.contains("--uitesting-in-memory") || args.contains("-DaywellInMemoryStore")
         let openedState = DaywellStore.openWithRecovery(inMemory: useInMemory)
-        self.storeState = openedState
+        _storeState = State(initialValue: openedState)
 
         if case .ready(let container) = openedState {
             let vm = DaywellAppViewModel(
@@ -28,6 +29,7 @@ struct DaywellApp: App {
             }
             if args.contains("--uitesting-app-lock") {
                 vm.setAppLockEnabled(true)
+                vm.appLockManager.lockOnLaunchIfNeeded()
             }
             _appViewModel = State(initialValue: vm)
         }
@@ -75,16 +77,52 @@ struct DaywellApp: App {
                             }
                         }
                     }
+                    .task {
+                        let args = ProcessInfo.processInfo.arguments
+                        if !args.contains("--uitesting-app-lock"),
+                           appViewModel.onboardingCompleted,
+                           appViewModel.appLockManager.isLocked {
+                            _ = await appViewModel.authenticateAppLock()
+                        }
+                    }
                 }
             case .recoveryRequired(let message):
                 ZStack {
                     Color.dwCanvas.ignoresSafeArea()
-                    EmptyState(
-                        symbolName: "leaf",
-                        title: "Your data is safe on this iPhone.",
-                        message: message
-                    )
+                    VStack(spacing: DWSpacing.lg) {
+                        EmptyState(
+                            symbolName: "leaf",
+                            title: "Your data is safe on this iPhone.",
+                            message: message
+                        )
+
+                        Button(role: .destructive) {
+                            showingRecoveryResetAlert = true
+                        } label: {
+                            Text("Reset and Start Fresh")
+                                .font(.dwBody)
+                                .foregroundStyle(Color.dwClay)
+                        }
+                        .padding(.top, DWSpacing.md)
+                    }
                     .padding(DWSpacing.screenMargin)
+                }
+                .alert("Reset all data and start fresh?", isPresented: $showingRecoveryResetAlert) {
+                    Button("Reset Everything", role: .destructive) {
+                        try? DaywellStore.purgeStore()
+                        let newState = DaywellStore.openWithRecovery(inMemory: false)
+                        if case .ready(let container) = newState {
+                            let vm = DaywellAppViewModel(
+                                container: container,
+                                now: DaywellRootTabView.makeClock()
+                            )
+                            appViewModel = vm
+                            storeState = newState
+                        }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This will remove any damaged local database files and let you start fresh.")
                 }
             }
         }

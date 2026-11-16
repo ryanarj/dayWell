@@ -33,6 +33,7 @@ final class DaywellAppViewModel {
     private let dataResetService: DataResetService?
     private let calendar: Calendar
     private let now: () -> Date
+    private var hasPerformedLaunchLockCheck = false
 
     let appLockManager: AppLockManager
     var selectedTab: DWAppTab = .today
@@ -161,10 +162,16 @@ final class DaywellAppViewModel {
         let checklistRepo = SwiftDataChecklistRepository(context: context)
         let spotlightService = SpotlightIndexingService()
         let backupService = DaywellBackupService(context: context)
+        #if canImport(CoreSpotlight)
+        let spotlightClient: (any SpotlightIndexClientProtocol)? = CoreSpotlightClient()
+        #else
+        let spotlightClient: (any SpotlightIndexClientProtocol)? = nil
+        #endif
         let dataResetService = DataResetService(
             context: context,
             settingsRepository: settingsRepo,
             notificationScheduler: scheduler,
+            spotlightClient: spotlightClient,
             onWidgetsReload: {
                 #if canImport(WidgetKit)
                 WidgetCenter.shared.reloadAllTimelines()
@@ -213,6 +220,10 @@ final class DaywellAppViewModel {
                 isWidgetRedactionEnabled = settings.widgetRedaction
                 isAppLockEnabled = settings.appLockEnabled
                 appLockManager.isAppLockEnabled = settings.appLockEnabled
+                if !hasPerformedLaunchLockCheck {
+                    hasPerformedLaunchLockCheck = true
+                    appLockManager.lockOnLaunchIfNeeded()
+                }
                 onboardingCompleted = settings.onboardingCompleted
 
                 if let taskRepo = taskRepository, let checklistRepo = checklistRepository {
