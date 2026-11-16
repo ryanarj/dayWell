@@ -81,7 +81,7 @@ struct EnergySheetView: View {
                             Chart(viewModel.energyHistory) { item in
                                 if let level = item.level {
                                     BarMark(
-                                        x: .value("Day", String(item.day.rawValue.suffix(5))),
+                                        x: .value("Day", item.day.formattedShortMonthDay()),
                                         y: .value("Level", level)
                                     )
                                     .foregroundStyle(Color.dwSunlight)
@@ -95,7 +95,7 @@ struct EnergySheetView: View {
                             VStack(alignment: .leading, spacing: DWSpacing.xs) {
                                 ForEach(viewModel.energyHistory.reversed()) { item in
                                     HStack {
-                                        Text(item.day.rawValue)
+                                        Text(item.day.relativeOrMediumLabel(relativeTo: viewModel.currentDay))
                                             .font(.dwCaption)
                                             .foregroundStyle(Color.dwInkSoft)
 

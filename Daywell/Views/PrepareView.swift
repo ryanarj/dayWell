@@ -185,7 +185,7 @@ struct PrepareView: View {
 
                         HStack {
                             if let linkedDay = checklist.linkedDay {
-                                Text(linkedDay == viewModel.today ? "Linked to Today" : "Linked to \(linkedDay.rawValue)")
+                                Text("Linked to \(linkedDay.relativeOrMediumLabel(relativeTo: viewModel.today))")
                                     .font(.dwCaption)
                                     .foregroundStyle(Color.dwSageDeep)
                             }
