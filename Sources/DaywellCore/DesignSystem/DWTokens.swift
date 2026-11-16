@@ -199,6 +199,59 @@ extension Font {
     }
 }
 
+#if canImport(UIKit)
+public enum DWNavigationBarAppearance {
+    @MainActor
+    public static func configure() {
+        let inkColor = UIColor(Color.dwInk)
+
+        let largeBase = UIFont.preferredFont(forTextStyle: .largeTitle)
+        let largeDescriptor = largeBase.fontDescriptor
+            .withDesign(.serif)?
+            .addingAttributes([
+                .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.semibold]
+            ]) ?? largeBase.fontDescriptor
+        let largeFont = UIFont(descriptor: largeDescriptor, size: 0)
+
+        let inlineBase = UIFont.preferredFont(forTextStyle: .headline)
+        let inlineDescriptor = inlineBase.fontDescriptor
+            .withDesign(.serif)?
+            .addingAttributes([
+                .traits: [UIFontDescriptor.TraitKey.weight: UIFont.Weight.semibold]
+            ]) ?? inlineBase.fontDescriptor
+        let inlineFont = UIFont(descriptor: inlineDescriptor, size: 0)
+
+        let standard = UINavigationBarAppearance()
+        standard.configureWithDefaultBackground()
+        standard.largeTitleTextAttributes = [
+            .font: largeFont,
+            .foregroundColor: inkColor
+        ]
+        standard.titleTextAttributes = [
+            .font: inlineFont,
+            .foregroundColor: inkColor
+        ]
+
+        let scrollEdge = UINavigationBarAppearance()
+        scrollEdge.configureWithTransparentBackground()
+        scrollEdge.largeTitleTextAttributes = [
+            .font: largeFont,
+            .foregroundColor: inkColor
+        ]
+        scrollEdge.titleTextAttributes = [
+            .font: inlineFont,
+            .foregroundColor: inkColor
+        ]
+
+        let navBar = UINavigationBar.appearance()
+        navBar.standardAppearance = standard
+        navBar.scrollEdgeAppearance = scrollEdge
+        navBar.compactAppearance = standard
+        navBar.tintColor = UIColor(Color.dwSageDeep)
+    }
+}
+#endif
+
 public enum DWSpacing {
     public static let xxs: CGFloat = 4
     public static let xs: CGFloat = 8
