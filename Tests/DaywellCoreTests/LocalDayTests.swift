@@ -91,4 +91,23 @@ struct LocalDayTests {
         #expect(middle < later)
         #expect([later, earlier, middle].sorted() == [earlier, middle, later])
     }
+
+    @Test("DW-FND-005 LocalDay formats human-readable dates and relative labels")
+    func humanReadableFormatting() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/New_York"))
+        let locale = Locale(identifier: "en_US")
+
+        let today = try LocalDay(isoString: "2026-11-16")
+        let yesterday = try LocalDay(isoString: "2026-11-15")
+        let tomorrow = try LocalDay(isoString: "2026-11-17")
+        let earlier = try LocalDay(isoString: "2026-11-07")
+
+        #expect(today.formattedMedium(in: calendar, locale: locale) == "Nov 16, 2026")
+        #expect(today.formattedShortMonthDay(in: calendar, locale: locale) == "Nov 16")
+        #expect(today.relativeOrMediumLabel(relativeTo: today, calendar: calendar, locale: locale) == "Today")
+        #expect(yesterday.relativeOrMediumLabel(relativeTo: today, calendar: calendar, locale: locale) == "Yesterday")
+        #expect(tomorrow.relativeOrMediumLabel(relativeTo: today, calendar: calendar, locale: locale) == "Tomorrow")
+        #expect(earlier.relativeOrMediumLabel(relativeTo: today, calendar: calendar, locale: locale) == "Nov 7, 2026")
+    }
 }

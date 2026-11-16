@@ -34,7 +34,7 @@ struct ReflectView: View {
         DWCard(
             title: viewModel.selectedDay == viewModel.today
                 ? "Today's reflection"
-                : "Reflection for \(viewModel.selectedDay.rawValue)",
+                : "Reflection for \(viewModel.selectedDay.relativeOrMediumLabel(relativeTo: viewModel.today))",
             subtitle: "Answer any prompt that feels helpful today."
         ) {
             VStack(alignment: .leading, spacing: DWSpacing.md) {
@@ -127,8 +127,8 @@ struct ReflectView: View {
                     .buttonStyle(.plain)
                     .accessibilityLabel(
                         dayItem.hasReflection
-                            ? "Day \(dayItem.day.rawValue), has reflection"
-                            : "Day \(dayItem.day.rawValue), no reflection"
+                            ? "\(dayItem.day.relativeOrMediumLabel(relativeTo: viewModel.today)), has reflection"
+                            : "\(dayItem.day.relativeOrMediumLabel(relativeTo: viewModel.today)), no reflection"
                     )
                 }
             }
@@ -138,7 +138,7 @@ struct ReflectView: View {
     private func selectedDayEntryCard(reflection: ReflectionSnapshot) -> some View {
         DWCard(
             title: "Saved entry",
-            subtitle: reflection.day.rawValue
+            subtitle: reflection.day.relativeOrMediumLabel(relativeTo: viewModel.today)
         ) {
             VStack(alignment: .leading, spacing: DWSpacing.sm) {
                 if let wentWell = reflection.wentWell {

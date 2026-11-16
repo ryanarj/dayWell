@@ -92,6 +92,47 @@ public struct LocalDay: Hashable, Comparable, Sendable, CustomStringConvertible 
         if lhs.month != rhs.month { return lhs.month < rhs.month }
         return lhs.day < rhs.day
     }
+
+    public func formattedMedium(
+        in calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = locale
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .none
+        return formatter.string(from: startDate(in: calendar))
+    }
+
+    public func formattedShortMonthDay(
+        in calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> String {
+        let formatter = DateFormatter()
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.locale = locale
+        formatter.setLocalizedDateFormatFromTemplate("MMM d")
+        return formatter.string(from: startDate(in: calendar))
+    }
+
+    public func relativeOrMediumLabel(
+        relativeTo today: LocalDay,
+        calendar: Calendar = .current,
+        locale: Locale = .current
+    ) -> String {
+        if self == today {
+            return "Today"
+        } else if self == today.adding(days: -1, calendar: calendar) {
+            return "Yesterday"
+        } else if self == today.adding(days: 1, calendar: calendar) {
+            return "Tomorrow"
+        } else {
+            return formattedMedium(in: calendar, locale: locale)
+        }
+    }
 }
 
 extension LocalDay: Codable {
