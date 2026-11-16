@@ -220,11 +220,13 @@ public struct EmptyState: View {
                     .font(.dwTitle)
                     .foregroundStyle(Color.dwInk)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
 
                 Text(message)
                     .font(.dwBody)
                     .foregroundStyle(Color.dwInkSoft)
                     .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             if let actionTitle, let action {

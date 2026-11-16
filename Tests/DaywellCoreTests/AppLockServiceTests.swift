@@ -100,4 +100,18 @@ struct AppLockServiceTests {
         #expect(needsAuth == false)
         #expect(lockManager.isLocked == false)
     }
+
+    @Test("DW-PRIV-004 Cold launch with app lock enabled locks immediately")
+    func coldLaunchWithAppLockEnabledLocksImmediately() {
+        let auth = MockBiometricAuthenticator()
+        let lockManager = AppLockManager(authenticator: auth, timeout: 60)
+
+        lockManager.isAppLockEnabled = false
+        lockManager.lockOnLaunchIfNeeded()
+        #expect(lockManager.isLocked == false)
+
+        lockManager.isAppLockEnabled = true
+        lockManager.lockOnLaunchIfNeeded()
+        #expect(lockManager.isLocked == true)
+    }
 }

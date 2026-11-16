@@ -23,7 +23,7 @@
 	<key>UILaunchScreen</key>
 	<dict>
 		<key>UIColorName</key>
-		<string></string>
+		<string>dwCanvas</string>
 	</dict>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>

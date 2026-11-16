@@ -1,4 +1,5 @@
 import Foundation
+import Observation
 #if canImport(LocalAuthentication)
 import LocalAuthentication
 #endif
@@ -39,6 +40,7 @@ public final class LocalAuthenticationClient: BiometricAuthenticatorProtocol, @u
 #endif
 
 @MainActor
+@Observable
 public final class AppLockManager {
     public let timeout: TimeInterval
     private let authenticator: any BiometricAuthenticatorProtocol
@@ -71,6 +73,12 @@ public final class AppLockManager {
         self.timeout = timeout
     }
     #endif
+
+    public func lockOnLaunchIfNeeded() {
+        if isAppLockEnabled {
+            isLocked = true
+        }
+    }
 
     public func sceneDidEnterBackground(at timestamp: Date = Date()) {
         guard isAppLockEnabled else { return }

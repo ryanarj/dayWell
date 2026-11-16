@@ -29,6 +29,7 @@ struct DaywellApp: App {
             }
             if args.contains("--uitesting-app-lock") {
                 vm.setAppLockEnabled(true)
+                vm.appLockManager.lockOnLaunchIfNeeded()
             }
             _appViewModel = State(initialValue: vm)
         }
@@ -74,6 +75,14 @@ struct DaywellApp: App {
                                     await appViewModel.authenticateAppLock()
                                 }
                             }
+                        }
+                    }
+                    .task {
+                        let args = ProcessInfo.processInfo.arguments
+                        if !args.contains("--uitesting-app-lock"),
+                           appViewModel.onboardingCompleted,
+                           appViewModel.appLockManager.isLocked {
+                            _ = await appViewModel.authenticateAppLock()
                         }
                     }
                 }

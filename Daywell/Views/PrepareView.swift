@@ -108,9 +108,11 @@ struct PrepareView: View {
                             Text(template.displayTitle)
                                 .font(.dwHeadline)
                                 .foregroundStyle(Color.dwInk)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text(template.defaultSummary)
                                 .font(.dwCaption)
                                 .foregroundStyle(Color.dwInkSoft)
+                                .fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: DWSpacing.xs)
                         Button {

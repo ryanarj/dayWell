@@ -1,0 +1,39 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Daywell" : {
+
+    },
+    "Today" : {
+
+    },
+    "Tasks" : {
+
+    },
+    "Prepare" : {
+
+    },
+    "Reflect" : {
+
+    },
+    "Settings" : {
+
+    },
+    "Welcome to Daywell" : {
+
+    },
+    "Not a medical app" : {
+
+    },
+    "Private to your iPhone" : {
+
+    },
+    "Daywell is locked" : {
+
+    },
+    "Unlock Daywell" : {
+
+    }
+  },
+  "version" : "1.0"
+}

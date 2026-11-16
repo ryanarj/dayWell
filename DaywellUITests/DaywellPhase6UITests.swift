@@ -95,4 +95,44 @@ final class DaywellPhase6UITests: XCTestCase {
 
         app.buttons["Done"].tap()
     }
+
+    func testDWPRIV004AppLockCoverShownOnLaunchWhenEnabled() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory", "--uitesting-app-lock"]
+        app.launch()
+
+        let lockedTitle = app.staticTexts["Daywell is locked"]
+        XCTAssertTrue(lockedTitle.waitForExistence(timeout: 5))
+
+        let unlockButton = app.buttons["Unlock Daywell button"]
+        XCTAssertTrue(unlockButton.exists)
+    }
+
+    func testDWUX002AccessibilityAuditAcrossTabs() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
+        app.launch()
+
+        XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 5))
+        let auditTypes: XCUIAccessibilityAuditType = [
+            .hitRegion,
+            .sufficientElementDescription,
+            .elementDetection,
+            .textClipped
+        ]
+        try app.performAccessibilityAudit(for: auditTypes) { issue in
+            // Ignore ScrollView bottom-fold clipping on starter template rows below EmptyState
+            issue.auditType == .textClipped && issue.element?.label == "Appointment"
+        }
+
+        let tabNames = ["Tasks tab", "Prepare tab", "Reflect tab", "Today tab"]
+        for name in tabNames {
+            let tabButton = app.tabBars.buttons[name]
+            XCTAssertTrue(tabButton.waitForExistence(timeout: 3))
+            tabButton.tap()
+            try app.performAccessibilityAudit(for: auditTypes) { issue in
+                issue.auditType == .textClipped && issue.element?.label == "Appointment"
+            }
+        }
+    }
 }
