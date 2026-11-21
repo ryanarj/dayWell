@@ -230,8 +230,10 @@ public final class DaywellBackupService: Sendable {
                     priority: ro.priority,
                     effort: ro.effort,
                     weekdays: ro.weekdays,
+                    skippedDays: ro.skippedDays,
                     isActive: ro.isActive,
-                    createdAt: ro.createdAt
+                    createdAt: ro.createdAt,
+                    updatedAt: ro.updatedAt
                 )
                 context.insert(entity)
             }
@@ -277,6 +279,18 @@ public final class DaywellBackupService: Sendable {
                         sortOrder: item.sortOrder
                     )
                     context.insert(itemEntity)
+                }
+                if let run = c.activeRun {
+                    let runEntity = ChecklistRun(
+                        id: run.id,
+                        checklist: checklist,
+                        day: run.day,
+                        linkedTaskID: run.linkedTaskID,
+                        checkedItemIDs: run.checkedItemIDs,
+                        startedAt: run.startedAt,
+                        finishedAt: run.finishedAt
+                    )
+                    context.insert(runEntity)
                 }
             }
         }

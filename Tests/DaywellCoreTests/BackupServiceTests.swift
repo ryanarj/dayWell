@@ -147,4 +147,75 @@ struct BackupServiceTests {
         #expect(titles.contains("Local task"))
         #expect(titles.contains("Imported task"))
     }
+
+    @Test("DW-FIX-001 Import restores routine skippedDays, updatedAt, isActive, and active ChecklistRun")
+    @MainActor
+    func importRestoresRoutineSkippedDaysAndActiveChecklistRun() throws {
+        let (sourceContainer, sourceContext) = try makeContext()
+        _ = sourceContainer
+        let today = try LocalDay(isoString: "2026-11-10")
+        let yesterday = try LocalDay(isoString: "2026-11-09")
+        let explicitUpdatedAt = Date(timeIntervalSince1970: 1_762_700_000)
+
+        let linkedTask = TaskItem(title: "Clinic visit", scheduledDay: today)
+        let routine = Routine(
+            title: "Hydrate",
+            priority: .essential,
+            effort: 1,
+            weekdays: RoutineWeekday.everyDay,
+            skippedDays: [yesterday, today],
+            isActive: false,
+            createdAt: explicitUpdatedAt,
+            updatedAt: explicitUpdatedAt
+        )
+        let checklist = Checklist(title: "Clinic bag", linkedDay: today, linkedTaskID: linkedTask.id)
+        let item1 = ChecklistItem(checklist: checklist, title: "Water bottle", sortOrder: 0)
+        let item2 = ChecklistItem(checklist: checklist, title: "Book", sortOrder: 1)
+        let run = ChecklistRun(
+            checklist: checklist,
+            day: today,
+            linkedTaskID: linkedTask.id,
+            checkedItemIDs: [item1.id],
+            startedAt: explicitUpdatedAt,
+            finishedAt: nil
+        )
+
+        sourceContext.insert(linkedTask)
+        sourceContext.insert(routine)
+        sourceContext.insert(checklist)
+        sourceContext.insert(item1)
+        sourceContext.insert(item2)
+        sourceContext.insert(run)
+        try sourceContext.save()
+
+        let encrypted = try DaywellBackupService(context: sourceContext).exportEncrypted(password: "BackupPass!1")
+
+        for mode in [ImportMode.replace, ImportMode.merge] {
+            let (targetContainer, targetContext) = try makeContext()
+            _ = targetContainer
+            try DaywellBackupService(context: targetContext).importEncrypted(
+                data: encrypted,
+                password: "BackupPass!1",
+                mode: mode
+            )
+
+            let restoredRoutines = try targetContext.fetch(FetchDescriptor<Routine>())
+            #expect(restoredRoutines.count == 1)
+            let restoredRoutine = try #require(restoredRoutines.first)
+            #expect(restoredRoutine.skippedLocalDays == [yesterday, today])
+            #expect(restoredRoutine.isActive == false)
+            #expect(restoredRoutine.updatedAt == explicitUpdatedAt)
+
+            let checklistRepo = SwiftDataChecklistRepository(context: targetContext)
+            let restoredChecklists = try checklistRepo.allChecklists()
+            #expect(restoredChecklists.count == 1)
+            let restoredChecklist = try #require(restoredChecklists.first)
+            let restoredRun = try #require(restoredChecklist.activeRun)
+            #expect(restoredRun.id == run.id)
+            #expect(restoredRun.day == today)
+            #expect(restoredRun.linkedTaskID == linkedTask.id)
+            #expect(restoredRun.checkedItemIDs == [item1.id])
+            #expect(restoredRun.finishedAt == nil)
+        }
+    }
 }
