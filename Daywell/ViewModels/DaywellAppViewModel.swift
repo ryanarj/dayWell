@@ -52,6 +52,7 @@ final class DaywellAppViewModel {
     )
     private(set) var routines: [RoutineSnapshot] = []
     private(set) var helperSections: HelperRequestSections = HelperRequestSections()
+    private(set) var pendingRoute: DaywellRoute?
     var errorMessage: String?
 
     init(
@@ -107,6 +108,7 @@ final class DaywellAppViewModel {
             done: []
         )
         refresh()
+        consumeRouteBridgeIfNeeded()
     }
 
     convenience init(
@@ -484,12 +486,37 @@ final class DaywellAppViewModel {
     }
 
     func handleDeepLink(_ link: SpotlightDeepLink) {
+        pendingRoute = link
         switch link {
         case .task:
             selectedTab = .tasks
         case .checklist:
             selectedTab = .prepare
+        case .energy:
+            selectedTab = .today
         }
+    }
+
+    func consumeRouteBridgeIfNeeded() {
+        if let route = DaywellRouteBridge.shared.consumePendingRoute() {
+            handleDeepLink(route)
+        }
+    }
+
+    func clearPendingRoute() {
+        pendingRoute = nil
+    }
+
+    func taskSnapshot(id: UUID) -> TaskItemSnapshot? {
+        if let found = try? taskRepository?.fetch(id: id) {
+            return found
+        }
+        let allVisible =
+            taskSections.today.allTasks.map(\.task)
+            + taskSections.upcoming.allTasks.map(\.task)
+            + taskSections.someday.allTasks.map(\.task)
+            + taskSections.done
+        return allVisible.first { $0.id == id }
     }
 
     // MARK: - Phase 4: Helpers

@@ -276,6 +276,19 @@ struct TodayView: View {
                 taskPendingRemoval = nil
             }
         }
+        .onAppear {
+            consumePendingRouteIfNeeded()
+        }
+        .onChange(of: viewModel.pendingRoute) { _, _ in
+            consumePendingRouteIfNeeded()
+        }
+    }
+
+    private func consumePendingRouteIfNeeded() {
+        if case .energy = viewModel.pendingRoute {
+            showingEnergySheet = true
+            viewModel.clearPendingRoute()
+        }
     }
 
     private var gentleDayButton: some View {

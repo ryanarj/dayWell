@@ -142,6 +142,21 @@ struct TasksView: View {
                 taskPendingRemoval = nil
             }
         }
+        .onAppear {
+            consumePendingRouteIfNeeded()
+        }
+        .onChange(of: viewModel.pendingRoute) { _, _ in
+            consumePendingRouteIfNeeded()
+        }
+    }
+
+    private func consumePendingRouteIfNeeded() {
+        if case .task(let id) = viewModel.pendingRoute {
+            if let task = viewModel.taskSnapshot(id: id) {
+                editingTask = task
+            }
+            viewModel.clearPendingRoute()
+        }
     }
 
     @ViewBuilder

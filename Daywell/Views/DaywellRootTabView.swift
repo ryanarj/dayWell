@@ -64,6 +64,9 @@ struct DaywellRootTabView: View {
         .onOpenURL { url in
             viewModel.handleOpenURL(url)
         }
+        .onReceive(NotificationCenter.default.publisher(for: .daywellRouteEnqueued)) { _ in
+            viewModel.consumeRouteBridgeIfNeeded()
+        }
         #if canImport(CoreSpotlight)
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             if let identifier = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String {

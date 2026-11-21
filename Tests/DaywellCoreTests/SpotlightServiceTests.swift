@@ -123,4 +123,30 @@ struct SpotlightServiceTests {
         // Unknown
         #expect(SpotlightDeepLink.parse(identifier: "daywell://unknown/123") == nil)
     }
+
+    @Test("DW-FIX-008 DaywellRoute parses task, checklist, and energy URLs and bridges pending routes")
+    @MainActor
+    func daywellRouteParsingAndBridge() {
+        let taskID = UUID()
+        let checklistID = UUID()
+
+        let taskRoute = DaywellRoute.task(taskID)
+        #expect(DaywellRoute.parse(url: taskRoute.url) == .task(taskID))
+        #expect(DaywellRoute.parse(identifier: taskRoute.url.absoluteString) == .task(taskID))
+
+        let checklistRoute = DaywellRoute.checklist(checklistID)
+        #expect(DaywellRoute.parse(url: checklistRoute.url) == .checklist(checklistID))
+        #expect(DaywellRoute.parse(identifier: checklistRoute.url.absoluteString) == .checklist(checklistID))
+
+        let energyRoute = DaywellRoute.energy
+        #expect(energyRoute.url.absoluteString == "daywell://energy")
+        #expect(DaywellRoute.parse(url: energyRoute.url) == .energy)
+        #expect(DaywellRoute.parse(identifier: "daywell://energy") == .energy)
+
+        let bridge = DaywellRouteBridge()
+        #expect(bridge.consumePendingRoute() == nil)
+        bridge.enqueue(.energy)
+        #expect(bridge.consumePendingRoute() == .energy)
+        #expect(bridge.consumePendingRoute() == nil)
+    }
 }
