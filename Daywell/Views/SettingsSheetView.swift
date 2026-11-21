@@ -368,8 +368,12 @@ struct SettingsSheetView: View {
             }
             .alert("Are you completely sure?", isPresented: $showingSecondDeleteConfirm) {
                 Button("Permanently delete everything", role: .destructive) {
-                    try? viewModel.resetAllData()
-                    dismiss()
+                    do {
+                        try viewModel.resetAllData()
+                        dismiss()
+                    } catch {
+                        viewModel.errorMessage = "We couldn't erase your data just now. Please try again."
+                    }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {

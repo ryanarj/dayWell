@@ -495,6 +495,26 @@ public final class DaywellBackupService: Sendable {
         try deleteAllEntities(save: true)
     }
 
+    nonisolated public static func writeTemporaryExportFile(
+        data: Data,
+        date: Date = Date(),
+        directory: URL = FileManager.default.temporaryDirectory
+    ) throws -> URL {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let dateStr = formatter.string(from: date)
+        let tempURL = directory.appendingPathComponent("Daywell-Backup-\(dateStr).daywell")
+        try data.write(to: tempURL, options: .atomic)
+        return tempURL
+    }
+
+    nonisolated public static func removeTemporaryExportFile(at url: URL?) {
+        guard let url else { return }
+        if FileManager.default.fileExists(atPath: url.path()) {
+            try? FileManager.default.removeItem(at: url)
+        }
+    }
+
     private func deleteAllEntities(save: Bool) throws {
         for item in try context.fetch(FetchDescriptor<TaskItem>()) { context.delete(item) }
         for item in try context.fetch(FetchDescriptor<EnergyEntry>()) { context.delete(item) }

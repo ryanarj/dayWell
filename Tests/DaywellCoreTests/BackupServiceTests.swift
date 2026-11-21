@@ -463,4 +463,23 @@ struct BackupServiceTests {
             try service.importEncrypted(data: hugeRoundsBlob, password: "Pass", mode: .replace)
         }
     }
+
+    @Test("DW-FIX-012 Temporary exported backup file is written and removed on cleanup")
+    func temporaryExportedBackupFileWriteAndCleanup() throws {
+        let tempDir = FileManager.default.temporaryDirectory
+            .appending(path: "DaywellExportTemp-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+
+        let sampleData = Data("encrypted-backup-bytes".utf8)
+        let fileURL = try DaywellBackupService.writeTemporaryExportFile(
+            data: sampleData,
+            directory: tempDir
+        )
+        #expect(FileManager.default.fileExists(atPath: fileURL.path()))
+        #expect(fileURL.pathExtension == "daywell")
+
+        DaywellBackupService.removeTemporaryExportFile(at: fileURL)
+        #expect(!FileManager.default.fileExists(atPath: fileURL.path()))
+    }
 }

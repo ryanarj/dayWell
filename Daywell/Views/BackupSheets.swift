@@ -89,7 +89,15 @@ struct BackupExportSheetView: View {
                     }
                 }
             }
+            .onDisappear {
+                cleanupExportedFile()
+            }
         }
+    }
+
+    private func cleanupExportedFile() {
+        DaywellBackupService.removeTemporaryExportFile(at: exportedURL)
+        exportedURL = nil
     }
 
     private func createBackup() {
@@ -102,6 +110,7 @@ struct BackupExportSheetView: View {
             return
         }
 
+        cleanupExportedFile()
         isWorking = true
         errorMessage = nil
         let exportPassword = password
@@ -109,11 +118,7 @@ struct BackupExportSheetView: View {
             defer { isWorking = false }
             do {
                 let data = try await viewModel.exportEncryptedBackupAsync(password: exportPassword)
-                let formatter = DateFormatter()
-                formatter.dateFormat = "yyyy-MM-dd"
-                let dateStr = formatter.string(from: Date())
-                let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("Daywell-Backup-\(dateStr).daywell")
-                try data.write(to: tempURL)
+                let tempURL = try DaywellBackupService.writeTemporaryExportFile(data: data)
 
                 exportedURL = tempURL
                 exportedByteCount = data.count
@@ -295,9 +300,8 @@ struct BackupImportSheetView: View {
                 try await viewModel.importEncryptedBackupAsync(data: data, password: importPassword, mode: mode)
                 successMessage = "Backup restored successfully."
                 errorMessage = nil
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
-                    dismiss()
-                }
+                try? await Task.sleep(for: .seconds(1))
+                dismiss()
             } catch let error as DaywellBackupError {
                 switch error {
                 case .invalidPasswordOrCorrupted:
