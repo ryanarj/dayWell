@@ -316,3 +316,103 @@ Notation: **Given** (context) · **When** (action) · **Then** (outcome).
 ### DW-REL-001 — Release-ready
 - Every PRD release criterion is checked off in the Phase 6 walkthrough.
 - App Store metadata and privacy policy text are drafted; submission waits for a paid developer account.
+
+---
+
+## Phase 7 — v1.1 Polish
+
+### M1 — Fixes
+
+#### DW-FIX-001 — Complete backup restore
+- **Given** a backup exported with skipped routine days and an active checklist run, **when** imported (Replace or Merge), **then** `Routine.skippedDays`, `isActive`, `updatedAt`, and the active `ChecklistRun` (`checkedItemIDs`, `day`, `linkedTaskID`) are restored identically.
+
+#### DW-FIX-002 — Atomic replace import
+- **Given** an existing store and a corrupt or validation-failing backup payload, **when** Replace import runs, **then** validation fails upfront or rolls back and existing data stays untouched.
+- **Given** a valid backup with overlapping IDs and unique days, **when** Replace import runs on an on-disk store, **then** all entities are replaced in a single transaction without constraint errors.
+
+#### DW-FIX-003 — Format v2 PBKDF2 backups
+- **When** exporting a backup, **then** key derivation uses PBKDF2-HMAC-SHA256 (600,000 rounds) off the main actor with format byte `2` and stored round count.
+- **When** importing a format `v1` HKDF backup, **then** it still decrypts and restores; unknown versions or out-of-bounds round counts return `.invalidFormat`.
+
+#### DW-FIX-004 — Control Center opens energy picker
+- **When** the user activates the Control Center energy control, **then** Daywell opens to the energy check-in sheet (`daywell://energy`) without automatically writing a default energy value.
+
+#### DW-FIX-005 — Preserve reflection drafts
+- **Given** unsaved text in Reflect prompt fields, **when** `reload()` runs (e.g. tab switch or foreground return) without changing the selected day, **then** the draft text is preserved; selecting another day loads that day's saved entry.
+
+#### DW-FIX-006 — Gentle error banners
+- **Given** a recoverable app-level error (`errorMessage != nil`), **then** Today, Tasks, and Settings display a dismissible `GentleBanner` with non-technical copy.
+
+#### DW-FIX-007 — Spotlight deletion sync
+- **When** a task is deleted, a routine instance is skipped, or a checklist is deleted, **then** its identifier is removed from the Spotlight index; `syncAll` removes stale Daywell domain items before indexing.
+
+#### DW-FIX-008 — End-to-end deep links
+- **When** the app receives `daywell://task/<id>`, `daywell://checklist/<id>`, or `daywell://energy` (via URL or Spotlight), **then** it switches to the matching tab and opens that task editor, checklist detail, or energy sheet.
+
+#### DW-FIX-009 — Routine deletion confirmation
+- **When** the user taps Remove on a routine, **then** a confirmation alert ("Remove this routine? You can't undo this.") appears; cancelling keeps the routine and confirming removes it.
+
+#### DW-FIX-010 — Foreground refresh
+- **When** Daywell returns to `.active` from the background, **then** Today refreshes its greeting, checks day rollover, and reloads changes written by widgets or App Intents.
+
+#### DW-FIX-011 — Calm recovery copy & private logging
+- **Given** an unreadable or corrupted local store, **when** `openWithRecovery` fails, **then** the user-facing recovery message is calm without technical error strings, and technical details are logged with `privacy: .private`.
+
+#### DW-FIX-012 — Temp file cleanup & explicit reset errors
+- **When** the Export Backup sheet closes, **then** any temporary `.daywell` file created for sharing is removed.
+- Reset and store purge actions catch errors and surface gentle messages instead of ignoring them with `try?`.
+
+### M2 — Efficiency
+
+#### DW-PERF-001 — Indexed task queries
+- `TaskRepository` provides targeted `#Predicate` queries (`fetch(scheduledOn:)`, `fetchIncomplete(scheduledBefore:)`, `fetch(ids:)`).
+
+#### DW-PERF-002 — Eliminate `fetchAll()` in hot paths
+- `TodayService.snapshot(on:)`, `RoutineService.ensureInstances(for:)`, and `rescheduleMany` complete with zero `fetchAll()` calls.
+
+#### DW-PERF-003 — Pure `RefreshPolicy`
+- Mutations resolve an exact `RefreshScope` via `RefreshPolicy.scope(for:)`.
+
+#### DW-PERF-004 — Once-per-day routine materialization
+- `ensureInstances(for:)` runs once per local day and after routine mutations, not on every UI action.
+
+#### DW-PERF-005 — Gated Widget & Spotlight side effects
+- Widget timelines reload only on Today-visible or redaction changes; Spotlight syncs only on task, checklist, or Spotlight setting changes.
+
+#### DW-PERF-006 — Scoped tab reloads
+- Switching tabs reloads only the newly visible tab when its data is stale or the day changed.
+
+### M3 — Ease of Use
+
+#### DW-EASE-001 — One-tap inline energy check-in
+- On Today, when no energy is set yet, `EnergySelector` renders inline so one tap saves today's energy immediately; an optional link opens notes and history.
+
+#### DW-EASE-002 — Row actions on Today
+- Tasks on Today provide a quiet ellipsis menu and context menu with Edit, Move to tomorrow, Skip today (routines), and Remove.
+
+#### DW-EASE-003 — Gentle Undo toast
+- Moving a task to tomorrow or skipping a routine shows a calm glass toast with an **Undo** button that restores the previous state.
+
+#### DW-EASE-004 — Actionable effort hint
+- When planned effort exceeds today's room and Gentle Day is off, the effort hint offers a one-tap "Turn on Gentle Day" action.
+
+#### DW-EASE-005 — Quick Add enhancements
+- Quick Add submits on keyboard Done and offers optional When (`Today` / `Tomorrow` / `Someday`) and Effort (`1–5`) pills with zero extra taps needed for defaults.
+
+#### DW-EASE-006 — Cleaner multi-line Reflect
+- Reflect uses multi-line growing text fields, shows its empty state only when zero reflections exist, and omits the duplicate saved-entry summary card.
+
+#### DW-EASE-007 — Month calendar in Reflect
+- Reflect displays a month-browsable calendar respecting locale `firstWeekday`, marking days with entries and preventing navigation into future months.
+
+#### DW-EASE-008 — Prepare prioritization & drag reorder
+- Once checklists exist, "Your checklists" appears above a collapsed Starter Templates `DisclosureGroup`; checklist items support drag reordering alongside accessible Move up/down actions.
+
+#### DW-EASE-009 — Routine edit & pause/resume
+- Users can edit an existing routine's fields or pause/resume it without deleting it.
+
+#### DW-EASE-010 — Segmented Routines & Helpers switchers
+- Tasks includes a `Tasks | Routines` segmented switcher and Prepare includes a `Checklists | Helpers` segmented switcher.
+
+#### DW-EASE-011 — Consistent widget iconography
+- Widgets and App Shortcuts use Daywell's `sun.max` iconography tinted `dwSunlight` instead of `bolt.heart`.

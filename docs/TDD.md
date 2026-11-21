@@ -170,9 +170,9 @@ A calendar date in the user's current time zone, stored as `YYYY-MM-DD`.
 
 ### 5.5 Export / import
 
-- Export: encode all entities to versioned JSON → derive a key from the user's password (HKDF-SHA256 over a random salt) → AES-GCM seal → write a `.daywell` file → present the share sheet / Files exporter.
-- Import: open the file → derive the key → decrypt → validate the version → replace or merge (the user chooses) inside a transaction.
-- The file format version is stored in the header; old formats remain readable.
+- Export: encode all entities to versioned JSON → derive a key from the user's password (PBKDF2-HMAC-SHA256, 600,000 rounds via Apple `CommonCrypto`, over a random 16-byte salt, derived off the main actor) → AES-GCM seal → write a format v2 `.daywell` file → present the share sheet / Files exporter (and clean up the temporary file afterward).
+- Import: open the file → derive the key (v2 PBKDF2-HMAC-SHA256 with header rounds, or v1 HKDF-SHA256 for legacy exports) → decrypt off the main actor → validate payload upfront → replace or merge (the user chooses) atomically in a single transaction.
+- The file format version is stored in the header; old formats (`v1`) remain readable.
 
 ## 6. Presentation
 
@@ -184,8 +184,8 @@ A calendar date in the user's current time zone, stored as `YYYY-MM-DD`.
 ## 7. Extensions
 
 - **Widgets** read through `DaywellCore` services using a read-only container on the shared store. Interactive buttons run App Intents (`CompleteTaskIntent`).
-- **Control widget** (`SetEnergyControl`) opens a small energy picker intent.
-- **App Intents:** `AddTaskIntent`, `SetEnergyIntent`, `TodaySummaryIntent`, exposed through `AppShortcutsProvider`.
+- **Control widget** (`DaywellEnergyControl`) runs `OpenEnergyCheckInIntent` to open Daywell directly to the energy check-in sheet without mutating energy on its own.
+- **App Intents:** `AddTaskIntent`, `SetEnergyIntent`, `TodaySummaryIntent`, exposed through `AppShortcutsProvider`, plus `OpenEnergyCheckInIntent`.
 - After writes, the app calls `WidgetCenter.shared.reloadAllTimelines()`.
 
 ## 8. Testing strategy
