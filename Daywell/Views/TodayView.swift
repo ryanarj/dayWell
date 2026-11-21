@@ -23,6 +23,16 @@ struct TodayView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: DWSpacing.lg) {
+                    if let errorMessage = viewModel.errorMessage {
+                        GentleBanner(
+                            title: errorMessage,
+                            dismissTitle: "Dismiss",
+                            onDismiss: {
+                                viewModel.errorMessage = nil
+                            }
+                        )
+                    }
+
                     // DW-TODAY-001 Greeting
                     VStack(alignment: .leading, spacing: DWSpacing.xxs) {
                         Text(snapshot.greeting.title)

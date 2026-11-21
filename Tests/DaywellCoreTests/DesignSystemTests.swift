@@ -166,5 +166,18 @@ struct DesignSystemTests {
             onDismiss: {}
         )
         #expect(banner.title == "A moment to reflect?")
+        #expect(banner.dismissTitle == "Not right now")
+    }
+
+    @Test("DW-FIX-006 GentleBanner supports custom dismiss title for error notices")
+    @MainActor
+    func gentleBannerCustomDismissTitle() {
+        let errorBanner = GentleBanner(
+            title: "Something didn't save just now. Please try again.",
+            dismissTitle: "Dismiss",
+            onDismiss: {}
+        )
+        #expect(errorBanner.title == "Something didn't save just now. Please try again.")
+        #expect(errorBanner.dismissTitle == "Dismiss")
     }
 }

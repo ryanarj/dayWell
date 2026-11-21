@@ -36,6 +36,16 @@ struct SettingsSheetView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DWSpacing.lg) {
+                    if let errorMessage = viewModel.errorMessage {
+                        GentleBanner(
+                            title: errorMessage,
+                            dismissTitle: "Dismiss",
+                            onDismiss: {
+                                viewModel.errorMessage = nil
+                            }
+                        )
+                    }
+
                     DWCard(
                         title: "Your day preferences",
                         subtitle: "Everything stays privately on this iPhone."

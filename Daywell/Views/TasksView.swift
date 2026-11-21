@@ -26,18 +26,44 @@ struct TasksView: View {
             Color.dwCanvas.ignoresSafeArea()
 
             if !hasAnyTasks {
-                EmptyState(
-                    symbolName: DWAppTab.tasks.systemImage,
-                    title: DWAppTab.tasks.emptyTitle,
-                    message: DWAppTab.tasks.emptyMessage,
-                    actionTitle: "Add a task",
-                    action: {
-                        showingCreateSheet = true
+                VStack(spacing: DWSpacing.md) {
+                    if let errorMessage = viewModel.errorMessage {
+                        GentleBanner(
+                            title: errorMessage,
+                            dismissTitle: "Dismiss",
+                            onDismiss: {
+                                viewModel.errorMessage = nil
+                            }
+                        )
                     }
-                )
+                    EmptyState(
+                        symbolName: DWAppTab.tasks.systemImage,
+                        title: DWAppTab.tasks.emptyTitle,
+                        message: DWAppTab.tasks.emptyMessage,
+                        actionTitle: "Add a task",
+                        action: {
+                            showingCreateSheet = true
+                        }
+                    )
+                }
                 .padding(DWSpacing.screenMargin)
             } else {
                 List {
+                    if let errorMessage = viewModel.errorMessage {
+                        Section {
+                            GentleBanner(
+                                title: errorMessage,
+                                dismissTitle: "Dismiss",
+                                onDismiss: {
+                                    viewModel.errorMessage = nil
+                                }
+                            )
+                            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                        }
+                    }
+
                     if let hint = viewModel.todaySnapshot.effortBudgetHint {
                         Section {
                             GentleBanner(
