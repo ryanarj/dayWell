@@ -245,6 +245,7 @@ public struct GentleBanner: View {
     public let title: String
     public let message: String?
     public let actionTitle: String?
+    public let dismissTitle: String
     public var subtitle: String? { message }
     public var primaryActionTitle: String? { actionTitle }
     private let onAction: (() -> Void)?
@@ -255,6 +256,7 @@ public struct GentleBanner: View {
         title: String,
         message: String? = nil,
         actionTitle: String,
+        dismissTitle: String = "Not right now",
         onAction: @escaping () -> Void,
         onDismiss: @escaping () -> Void
     ) {
@@ -262,6 +264,7 @@ public struct GentleBanner: View {
         self.title = title
         self.message = message
         self.actionTitle = actionTitle
+        self.dismissTitle = dismissTitle
         self.onAction = onAction
         self.onDismiss = onDismiss
     }
@@ -270,6 +273,7 @@ public struct GentleBanner: View {
         title: String,
         subtitle: String? = nil,
         primaryActionTitle: String? = nil,
+        dismissTitle: String = "Not right now",
         onPrimaryAction: (() -> Void)? = nil,
         onDismiss: (() -> Void)? = nil
     ) {
@@ -277,6 +281,7 @@ public struct GentleBanner: View {
         self.title = title
         self.message = subtitle
         self.actionTitle = primaryActionTitle
+        self.dismissTitle = dismissTitle
         self.onAction = onPrimaryAction
         self.onDismiss = onDismiss
     }
@@ -311,18 +316,18 @@ public struct GentleBanner: View {
                         HStack(spacing: DWSpacing.sm) {
                             DWButton(actionTitle, style: .primary, action: onAction)
                             if let onDismiss {
-                                DWButton("Not right now", style: .quiet, action: onDismiss)
+                                DWButton(dismissTitle, style: .quiet, action: onDismiss)
                             }
                         }
                         VStack(alignment: .leading, spacing: DWSpacing.xs) {
                             DWButton(actionTitle, style: .primary, action: onAction)
                             if let onDismiss {
-                                DWButton("Not right now", style: .quiet, action: onDismiss)
+                                DWButton(dismissTitle, style: .quiet, action: onDismiss)
                             }
                         }
                     }
                 } else if let onDismiss {
-                    DWButton("Not right now", style: .quiet, action: onDismiss)
+                    DWButton(dismissTitle, style: .quiet, action: onDismiss)
                 }
             }
         }

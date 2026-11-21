@@ -11,6 +11,7 @@ struct BackupExportSheetView: View {
     @State private var exportedURL: URL?
     @State private var exportedByteCount: Int = 0
     @State private var errorMessage: String?
+    @State private var isWorking = false
 
     var body: some View {
         NavigationStack {
@@ -62,9 +63,18 @@ struct BackupExportSheetView: View {
                                 }
                             }
                         } else {
+                            if isWorking {
+                                HStack(spacing: DWSpacing.sm) {
+                                    ProgressView()
+                                    Text("Protecting your backup…")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                            }
                             DWButton("Create Encrypted Backup", style: .primary) {
                                 createBackup()
                             }
+                            .disabled(isWorking)
                             .accessibilityLabel("Create encrypted backup button")
                         }
                     }
@@ -79,7 +89,15 @@ struct BackupExportSheetView: View {
                     }
                 }
             }
+            .onDisappear {
+                cleanupExportedFile()
+            }
         }
+    }
+
+    private func cleanupExportedFile() {
+        DaywellBackupService.removeTemporaryExportFile(at: exportedURL)
+        exportedURL = nil
     }
 
     private func createBackup() {
@@ -92,19 +110,22 @@ struct BackupExportSheetView: View {
             return
         }
 
-        do {
-            let data = try viewModel.exportEncryptedBackup(password: password)
-            let formatter = DateFormatter()
-            formatter.dateFormat = "yyyy-MM-dd"
-            let dateStr = formatter.string(from: Date())
-            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("Daywell-Backup-\(dateStr).daywell")
-            try data.write(to: tempURL)
+        cleanupExportedFile()
+        isWorking = true
+        errorMessage = nil
+        let exportPassword = password
+        Task {
+            defer { isWorking = false }
+            do {
+                let data = try await viewModel.exportEncryptedBackupAsync(password: exportPassword)
+                let tempURL = try DaywellBackupService.writeTemporaryExportFile(data: data)
 
-            exportedURL = tempURL
-            exportedByteCount = data.count
-            errorMessage = nil
-        } catch {
-            errorMessage = "We couldn't create your backup. Please try again."
+                exportedURL = tempURL
+                exportedByteCount = data.count
+                errorMessage = nil
+            } catch {
+                errorMessage = "We couldn't create your backup. Please try again."
+            }
         }
     }
 }
@@ -120,6 +141,7 @@ struct BackupImportSheetView: View {
     @State private var isShowingFilePicker = false
     @State private var errorMessage: String?
     @State private var successMessage: String?
+    @State private var isWorking = false
 
     var body: some View {
         NavigationStack {
@@ -208,9 +230,19 @@ struct BackupImportSheetView: View {
                                 }
                             }
 
+                            if isWorking {
+                                HStack(spacing: DWSpacing.sm) {
+                                    ProgressView()
+                                    Text("Opening your backup…")
+                                        .font(.dwCaption)
+                                        .foregroundStyle(Color.dwInkSoft)
+                                }
+                            }
+
                             DWButton("Restore Backup", style: .primary) {
                                 runImport()
                             }
+                            .disabled(isWorking)
                             .accessibilityLabel("Restore backup button")
                         }
                     }
@@ -258,24 +290,30 @@ struct BackupImportSheetView: View {
             return
         }
 
-        do {
-            try viewModel.importEncryptedBackup(data: data, password: password, mode: importMode)
-            successMessage = "Backup restored successfully."
-            errorMessage = nil
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+        isWorking = true
+        errorMessage = nil
+        let importPassword = password
+        let mode = importMode
+        Task {
+            defer { isWorking = false }
+            do {
+                try await viewModel.importEncryptedBackupAsync(data: data, password: importPassword, mode: mode)
+                successMessage = "Backup restored successfully."
+                errorMessage = nil
+                try? await Task.sleep(for: .seconds(1))
                 dismiss()
+            } catch let error as DaywellBackupError {
+                switch error {
+                case .invalidPasswordOrCorrupted:
+                    errorMessage = "Invalid password or corrupted backup file. Your existing data was not changed."
+                case .invalidFormat:
+                    errorMessage = "The selected file is not a valid Daywell backup."
+                case .emptyPassword:
+                    errorMessage = "Please enter the backup password."
+                }
+            } catch {
+                errorMessage = "We couldn't restore the backup right now."
             }
-        } catch let error as DaywellBackupError {
-            switch error {
-            case .invalidPasswordOrCorrupted:
-                errorMessage = "Invalid password or corrupted backup file. Your existing data was not changed."
-            case .invalidFormat:
-                errorMessage = "The selected file is not a valid Daywell backup."
-            case .emptyPassword:
-                errorMessage = "Please enter the backup password."
-            }
-        } catch {
-            errorMessage = "We couldn't restore the backup right now."
         }
     }
 }

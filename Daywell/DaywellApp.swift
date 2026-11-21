@@ -73,6 +73,7 @@ struct DaywellApp: App {
                         if newPhase == .background {
                             appViewModel.appLockManager.sceneDidEnterBackground()
                         } else if newPhase == .active {
+                            appViewModel.refreshOnForeground()
                             if appViewModel.appLockManager.sceneWillEnterForeground() {
                                 Task {
                                     await appViewModel.authenticateAppLock()
@@ -112,15 +113,23 @@ struct DaywellApp: App {
                 }
                 .alert("Reset all data and start fresh?", isPresented: $showingRecoveryResetAlert) {
                     Button("Reset Everything", role: .destructive) {
-                        try? DaywellStore.purgeStore()
-                        let newState = DaywellStore.openWithRecovery(inMemory: false)
-                        if case .ready(let container) = newState {
-                            let vm = DaywellAppViewModel(
-                                container: container,
-                                now: DaywellRootTabView.makeClock()
+                        do {
+                            try DaywellStore.purgeStore()
+                            let newState = DaywellStore.openWithRecovery(inMemory: false)
+                            if case .ready(let container) = newState {
+                                let vm = DaywellAppViewModel(
+                                    container: container,
+                                    now: DaywellRootTabView.makeClock()
+                                )
+                                appViewModel = vm
+                                storeState = newState
+                            } else {
+                                storeState = newState
+                            }
+                        } catch {
+                            storeState = .recoveryRequired(
+                                message: "We couldn't reset the local database files right now. Please try restarting Daywell."
                             )
-                            appViewModel = vm
-                            storeState = newState
                         }
                     }
                     Button("Cancel", role: .cancel) {}

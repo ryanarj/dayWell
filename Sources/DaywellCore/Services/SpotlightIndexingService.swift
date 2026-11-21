@@ -1,4 +1,5 @@
 import Foundation
+import os
 #if canImport(CoreSpotlight)
 import CoreSpotlight
 #endif
@@ -26,10 +27,18 @@ public protocol SpotlightIndexClientProtocol: Sendable {
     func index(items: [SpotlightItem]) throws
     func delete(identifiers: [String]) throws
     func deleteAll() throws
+    func replace(domains: [String], with items: [SpotlightItem]) throws
+}
+
+public extension SpotlightIndexClientProtocol {
+    func replace(domains: [String], with items: [SpotlightItem]) throws {
+        try index(items: items)
+    }
 }
 
 #if canImport(CoreSpotlight)
 public final class CoreSpotlightClient: SpotlightIndexClientProtocol, @unchecked Sendable {
+    private static let logger = Logger(subsystem: "app.daywell", category: "spotlight")
     private let index: CSSearchableIndex
 
     public init(index: CSSearchableIndex = .default()) {
@@ -38,7 +47,45 @@ public final class CoreSpotlightClient: SpotlightIndexClientProtocol, @unchecked
 
     public func index(items: [SpotlightItem]) throws {
         guard CSSearchableIndex.isIndexingAvailable() else { return }
-        let searchableItems = items.map { item -> CSSearchableItem in
+        let searchableItems = makeSearchableItems(from: items)
+        index.indexSearchableItems(searchableItems) { error in
+            if let error {
+                Self.logger.error("Spotlight index failed: \(error.localizedDescription, privacy: .private)")
+            }
+        }
+    }
+
+    public func replace(domains: [String], with items: [SpotlightItem]) throws {
+        guard CSSearchableIndex.isIndexingAvailable() else { return }
+        index.deleteSearchableItems(withDomainIdentifiers: domains) { [self] error in
+            if let error {
+                Self.logger.error("Spotlight domain purge failed: \(error.localizedDescription, privacy: .private)")
+            }
+            guard !items.isEmpty else { return }
+            try? self.index(items: items)
+        }
+    }
+
+    public func delete(identifiers: [String]) throws {
+        guard CSSearchableIndex.isIndexingAvailable() else { return }
+        index.deleteSearchableItems(withIdentifiers: identifiers) { error in
+            if let error {
+                Self.logger.error("Spotlight delete failed: \(error.localizedDescription, privacy: .private)")
+            }
+        }
+    }
+
+    public func deleteAll() throws {
+        guard CSSearchableIndex.isIndexingAvailable() else { return }
+        index.deleteAllSearchableItems { error in
+            if let error {
+                Self.logger.error("Spotlight deleteAll failed: \(error.localizedDescription, privacy: .private)")
+            }
+        }
+    }
+
+    private func makeSearchableItems(from items: [SpotlightItem]) -> [CSSearchableItem] {
+        items.map { item -> CSSearchableItem in
             let attributeSet = CSSearchableItemAttributeSet(contentType: .content)
             attributeSet.title = item.title
             attributeSet.contentDescription = item.contentDescription
@@ -48,55 +95,11 @@ public final class CoreSpotlightClient: SpotlightIndexClientProtocol, @unchecked
                 attributeSet: attributeSet
             )
         }
-        index.indexSearchableItems(searchableItems) { _ in }
-    }
-
-    public func delete(identifiers: [String]) throws {
-        guard CSSearchableIndex.isIndexingAvailable() else { return }
-        index.deleteSearchableItems(withIdentifiers: identifiers) { _ in }
-    }
-
-    public func deleteAll() throws {
-        guard CSSearchableIndex.isIndexingAvailable() else { return }
-        index.deleteAllSearchableItems { _ in }
     }
 }
 #endif
 
-public enum SpotlightDeepLink: Equatable, Sendable {
-    case task(UUID)
-    case checklist(UUID)
-
-    public static func parse(identifier: String) -> SpotlightDeepLink? {
-        if let url = URL(string: identifier) {
-            return parse(url: url)
-        }
-        return nil
-    }
-
-    public static func parse(url: URL) -> SpotlightDeepLink? {
-        guard url.scheme == "daywell" else { return nil }
-        let host = url.host()
-        let pathComponents = url.pathComponents.filter { $0 != "/" }
-
-        if host == "task", let idString = pathComponents.first, let id = UUID(uuidString: idString) {
-            return .task(id)
-        }
-        if host == "checklist", let idString = pathComponents.first, let id = UUID(uuidString: idString) {
-            return .checklist(id)
-        }
-        return nil
-    }
-
-    public var url: URL {
-        switch self {
-        case .task(let id):
-            return URL(string: "daywell://task/\(id.uuidString)")!
-        case .checklist(let id):
-            return URL(string: "daywell://checklist/\(id.uuidString)")!
-        }
-    }
-}
+public typealias SpotlightDeepLink = DaywellRoute
 
 public final class SpotlightIndexingService: Sendable {
     public static let taskDomain = "app.daywell.task"
@@ -150,7 +153,20 @@ public final class SpotlightIndexingService: Sendable {
             )
         }
 
-        try client.index(items: items)
+        try client.replace(
+            domains: [Self.taskDomain, Self.checklistDomain],
+            with: items
+        )
+    }
+
+    public func removeTask(id: UUID) throws {
+        let identifier = SpotlightDeepLink.task(id).url.absoluteString
+        try client.delete(identifiers: [identifier])
+    }
+
+    public func removeChecklist(id: UUID) throws {
+        let identifier = SpotlightDeepLink.checklist(id).url.absoluteString
+        try client.delete(identifiers: [identifier])
     }
 
     public func deleteAll() throws {

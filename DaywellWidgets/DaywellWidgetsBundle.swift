@@ -140,6 +140,7 @@ struct SmallEnergyWidgetView: View {
         }
         .padding(DWSpacing.xs)
         .privacySensitive(snapshot.widgetRedactionEnabled)
+        .widgetURL(DaywellRoute.energy.url)
     }
 }
 
@@ -353,12 +354,12 @@ struct DaywellEnergyControl: ControlWidget {
 
     var body: some ControlWidgetConfiguration {
         StaticControlConfiguration(kind: Self.kind) {
-            ControlWidgetButton(action: SetEnergyIntent(level: 3)) {
-                Label("Daywell Energy", systemImage: "bolt.heart")
+            ControlWidgetButton(action: OpenEnergyCheckInIntent()) {
+                Label("Daywell Energy", systemImage: "sun.max")
             }
         }
         .displayName("Daywell Energy")
-        .description("Quickly record today's energy in Daywell.")
+        .description("Open Daywell to check in with today's energy.")
     }
 }
 

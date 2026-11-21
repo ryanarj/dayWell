@@ -42,6 +42,10 @@ targets:
           UIColorName: "dwCanvas"
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+        CFBundleURLTypes:
+          - CFBundleURLName: app.daywell.Daywell
+            CFBundleURLSchemes:
+              - daywell
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.daywell.Daywell

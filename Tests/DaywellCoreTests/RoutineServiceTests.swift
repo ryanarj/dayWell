@@ -126,4 +126,10 @@ struct RoutineServiceTests {
         #expect(!fetchedRoutine.recurrenceSummary.localizedCaseInsensitiveContains("streak"))
         #expect(!RoutineService.skipConfirmationCopy.localizedCaseInsensitiveContains("streak"))
     }
+
+    @Test("DW-FIX-009 RoutineService defines gentle delete confirmation message")
+    func deleteConfirmationMessageMatchesDesignTone() {
+        #expect(RoutineService.deleteConfirmationMessage == "Remove this routine? You can't undo this.")
+        #expect(!RoutineService.deleteConfirmationMessage.contains("!"))
+    }
 }

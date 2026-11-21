@@ -52,6 +52,7 @@ final class DaywellAppViewModel {
     )
     private(set) var routines: [RoutineSnapshot] = []
     private(set) var helperSections: HelperRequestSections = HelperRequestSections()
+    private(set) var pendingRoute: DaywellRoute?
     var errorMessage: String?
 
     init(
@@ -107,6 +108,7 @@ final class DaywellAppViewModel {
             done: []
         )
         refresh()
+        consumeRouteBridgeIfNeeded()
     }
 
     convenience init(
@@ -132,12 +134,14 @@ final class DaywellAppViewModel {
             scheduler: scheduler,
             calendar: calendar
         )
+        let spotlightService = SpotlightIndexingService()
         let energyService = EnergyService(repository: energyRepo, calendar: calendar, now: now)
         let taskService = TaskService(
             taskRepository: taskRepo,
             energyRepository: energyRepo,
             settingsRepository: settingsRepo,
             reminderService: reminderService,
+            spotlightService: spotlightService,
             calendar: calendar,
             now: now
         )
@@ -152,6 +156,7 @@ final class DaywellAppViewModel {
             routineRepository: routineRepo,
             taskRepository: taskRepo,
             reminderService: reminderService,
+            spotlightService: spotlightService,
             calendar: calendar,
             now: now
         )
@@ -160,7 +165,6 @@ final class DaywellAppViewModel {
             now: now
         )
         let checklistRepo = SwiftDataChecklistRepository(context: context)
-        let spotlightService = SpotlightIndexingService()
         let backupService = DaywellBackupService(context: context)
         #if canImport(CoreSpotlight)
         let spotlightClient: (any SpotlightIndexClientProtocol)? = CoreSpotlightClient()
@@ -484,12 +488,42 @@ final class DaywellAppViewModel {
     }
 
     func handleDeepLink(_ link: SpotlightDeepLink) {
+        pendingRoute = link
         switch link {
         case .task:
             selectedTab = .tasks
         case .checklist:
             selectedTab = .prepare
+        case .energy:
+            selectedTab = .today
         }
+    }
+
+    func consumeRouteBridgeIfNeeded() {
+        if let route = DaywellRouteBridge.shared.consumePendingRoute() {
+            handleDeepLink(route)
+        }
+    }
+
+    func refreshOnForeground() {
+        consumeRouteBridgeIfNeeded()
+        refresh()
+    }
+
+    func clearPendingRoute() {
+        pendingRoute = nil
+    }
+
+    func taskSnapshot(id: UUID) -> TaskItemSnapshot? {
+        if let found = try? taskRepository?.fetch(id: id) {
+            return found
+        }
+        let allVisible =
+            taskSections.today.allTasks.map(\.task)
+            + taskSections.upcoming.allTasks.map(\.task)
+            + taskSections.someday.allTasks.map(\.task)
+            + taskSections.done
+        return allVisible.first { $0.id == id }
     }
 
     // MARK: - Phase 4: Helpers
@@ -588,11 +622,26 @@ final class DaywellAppViewModel {
         return try backupService.exportEncrypted(password: password)
     }
 
+    func exportEncryptedBackupAsync(password: String) async throws -> Data {
+        guard let backupService else {
+            throw DaywellBackupError.invalidFormat
+        }
+        return try await backupService.exportEncryptedAsync(password: password)
+    }
+
     func importEncryptedBackup(data: Data, password: String, mode: ImportMode) throws {
         guard let backupService else {
             throw DaywellBackupError.invalidFormat
         }
         try backupService.importEncrypted(data: data, password: password, mode: mode)
+        refresh()
+    }
+
+    func importEncryptedBackupAsync(data: Data, password: String, mode: ImportMode) async throws {
+        guard let backupService else {
+            throw DaywellBackupError.invalidFormat
+        }
+        try await backupService.importEncryptedAsync(data: data, password: password, mode: mode)
         refresh()
     }
 

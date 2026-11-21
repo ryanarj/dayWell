@@ -9,6 +9,7 @@ struct PrepareView: View {
     @State private var newTitle = ""
     @State private var newSummary = ""
     @State private var checklistPendingDelete: ChecklistSnapshot?
+    @State private var deepLinkedChecklistID: UUID?
 
     var body: some View {
         ScrollView {
@@ -93,6 +94,27 @@ struct PrepareView: View {
         }
         .onAppear {
             viewModel.reload()
+            consumePendingRouteIfNeeded()
+        }
+        .onChange(of: appViewModel?.pendingRoute) { _, _ in
+            consumePendingRouteIfNeeded()
+        }
+        .navigationDestination(item: $deepLinkedChecklistID) { checklistID in
+            ChecklistDetailView(
+                checklistID: checklistID,
+                viewModel: viewModel
+            )
+        }
+    }
+
+    private func consumePendingRouteIfNeeded() {
+        guard let appViewModel else { return }
+        if case .checklist(let id) = appViewModel.pendingRoute {
+            viewModel.reload()
+            if viewModel.checklist(id: id) != nil {
+                deepLinkedChecklistID = id
+            }
+            appViewModel.clearPendingRoute()
         }
     }
 

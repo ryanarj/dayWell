@@ -151,9 +151,9 @@ public enum DaywellStore {
             let container = try make(inMemory: inMemory, environment: environment)
             return .ready(container)
         } catch {
-            logger.error("DaywellStore open failed: \(error.localizedDescription, privacy: .public)")
+            logger.error("DaywellStore open failed: \(error.localizedDescription, privacy: .private)")
             return .recoveryRequired(
-                message: "We couldn't open your saved data right now (\(error.localizedDescription)). Your information is still safely on this iPhone and has not been removed."
+                message: "We couldn't open your saved data just now. It's still safely on this iPhone and hasn't been removed."
             )
         }
     }

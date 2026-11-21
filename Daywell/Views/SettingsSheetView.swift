@@ -36,6 +36,16 @@ struct SettingsSheetView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: DWSpacing.lg) {
+                    if let errorMessage = viewModel.errorMessage {
+                        GentleBanner(
+                            title: errorMessage,
+                            dismissTitle: "Dismiss",
+                            onDismiss: {
+                                viewModel.errorMessage = nil
+                            }
+                        )
+                    }
+
                     DWCard(
                         title: "Your day preferences",
                         subtitle: "Everything stays privately on this iPhone."
@@ -358,8 +368,12 @@ struct SettingsSheetView: View {
             }
             .alert("Are you completely sure?", isPresented: $showingSecondDeleteConfirm) {
                 Button("Permanently delete everything", role: .destructive) {
-                    try? viewModel.resetAllData()
-                    dismiss()
+                    do {
+                        try viewModel.resetAllData()
+                        dismiss()
+                    } catch {
+                        viewModel.errorMessage = "We couldn't erase your data just now. Please try again."
+                    }
                 }
                 Button("Cancel", role: .cancel) {}
             } message: {

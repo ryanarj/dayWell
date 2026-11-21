@@ -23,6 +23,16 @@ struct TodayView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: DWSpacing.lg) {
+                    if let errorMessage = viewModel.errorMessage {
+                        GentleBanner(
+                            title: errorMessage,
+                            dismissTitle: "Dismiss",
+                            onDismiss: {
+                                viewModel.errorMessage = nil
+                            }
+                        )
+                    }
+
                     // DW-TODAY-001 Greeting
                     VStack(alignment: .leading, spacing: DWSpacing.xxs) {
                         Text(snapshot.greeting.title)
@@ -275,6 +285,19 @@ struct TodayView: View {
             Button("Cancel", role: .cancel) {
                 taskPendingRemoval = nil
             }
+        }
+        .onAppear {
+            consumePendingRouteIfNeeded()
+        }
+        .onChange(of: viewModel.pendingRoute) { _, _ in
+            consumePendingRouteIfNeeded()
+        }
+    }
+
+    private func consumePendingRouteIfNeeded() {
+        if case .energy = viewModel.pendingRoute {
+            showingEnergySheet = true
+            viewModel.clearPendingRoute()
         }
     }
 

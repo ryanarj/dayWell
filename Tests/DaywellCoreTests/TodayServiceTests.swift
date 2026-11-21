@@ -232,4 +232,52 @@ struct TodayServiceTests {
         #expect(tomorrowSnapshot.isGentleDayActive == false)
         #expect(tomorrowSnapshot.priorities.allTasks.map(\.task.id) == [tomorrowOptional.id])
     }
+
+    @Test("DW-FIX-010 Foreground refresh updates time-of-day greeting and reflects widget-completed tasks")
+    @MainActor
+    func foregroundRefreshUpdatesGreetingAndWidgetCompletions() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let morning = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 11, day: 10, hour: 9, minute: 0))
+        )
+        let afternoon = try #require(
+            calendar.date(from: DateComponents(year: 2026, month: 11, day: 10, hour: 14, minute: 0))
+        )
+
+        var currentNow = morning
+        let container = try DaywellStore.make(inMemory: true)
+        let context = container.mainContext
+        let energyRepo = SwiftDataEnergyRepository(context: context)
+        let taskRepo = SwiftDataTaskRepository(context: context)
+        let settingsRepo = SwiftDataSettingsRepository(context: context)
+
+        let todayService = TodayService(
+            energyRepository: energyRepo,
+            taskRepository: taskRepo,
+            settingsRepository: settingsRepo,
+            calendar: calendar,
+            now: { currentNow }
+        )
+        let intentService = DaywellIntentService(
+            context: context,
+            calendar: calendar,
+            now: { afternoon },
+            reloadWidgets: {}
+        )
+
+        let created = try todayService.quickAddTask(title: "Drink water", priority: .essential)
+        let morningSnap = try todayService.snapshot()
+        #expect(morningSnap.greeting.title == "Good morning.")
+        #expect(morningSnap.progress.completedCount == 0)
+
+        // Simulate interactive widget completing the task while app was backgrounded, then returning in the afternoon
+        currentNow = afternoon
+        _ = try intentService.completeTask(id: created.id)
+
+        let foregroundSnap = try todayService.snapshot()
+        #expect(foregroundSnap.greeting.title == "Good afternoon.")
+        #expect(foregroundSnap.progress.completedCount == 1)
+        #expect(foregroundSnap.completedToday.first?.id == created.id)
+    }
 }

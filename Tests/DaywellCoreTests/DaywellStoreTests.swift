@@ -86,4 +86,31 @@ struct DaywellStoreTests {
         #expect(tasksA.count == 1)
         #expect(tasksB.isEmpty)
     }
+
+    @Test("DW-FIX-011 openWithRecovery returns calm copy without technical error strings")
+    func openWithRecoveryReturnsCalmNonTechnicalCopy() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "DaywellRecoveryCopy-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let env = DaywellStoreEnvironment(
+            appGroupURL: { nil },
+            applicationSupportURL: { tempRoot }
+        )
+        let location = try DaywellStore.resolveStoreLocation(environment: env)
+        try FileManager.default.createDirectory(at: location.directoryURL, withIntermediateDirectories: true)
+        try Data("not-a-sqlite-store".utf8).write(to: location.storeURL)
+
+        let state = DaywellStore.openWithRecovery(inMemory: false, environment: env)
+        switch state {
+        case .ready:
+            Issue.record("Expected recoveryRequired for invalid store file")
+        case .recoveryRequired(let message):
+            #expect(message.contains("safely on this iPhone"))
+            #expect(!message.contains("Error"))
+            #expect(!message.contains("DaywellStoreError"))
+            #expect(!message.contains("Domain"))
+            #expect(!message.contains("("))
+        }
+    }
 }
