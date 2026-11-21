@@ -7,6 +7,7 @@ public final class RoutineService {
     private let routineRepository: any RoutineRepositoryProtocol
     private let taskRepository: any TaskRepositoryProtocol
     private let reminderService: ReminderService?
+    private let spotlightService: SpotlightIndexingService?
     private let calendar: Calendar
     private let now: () -> Date
 
@@ -14,12 +15,14 @@ public final class RoutineService {
         routineRepository: any RoutineRepositoryProtocol,
         taskRepository: any TaskRepositoryProtocol,
         reminderService: ReminderService? = nil,
+        spotlightService: SpotlightIndexingService? = nil,
         calendar: Calendar = .current,
         now: @escaping () -> Date = { Date() }
     ) {
         self.routineRepository = routineRepository
         self.taskRepository = taskRepository
         self.reminderService = reminderService
+        self.spotlightService = spotlightService
         self.calendar = calendar
         self.now = now
     }
@@ -121,6 +124,7 @@ public final class RoutineService {
             )
         }
         reminderService?.cancelTaskReminder(taskID: taskID)
+        try? spotlightService?.removeTask(id: taskID)
         try taskRepository.delete(id: taskID)
     }
 }

@@ -109,6 +109,7 @@ public final class TaskService {
     private let energyRepository: any EnergyRepositoryProtocol
     private let settingsRepository: any SettingsRepositoryProtocol
     private let reminderService: ReminderService?
+    private let spotlightService: SpotlightIndexingService?
     private let calendar: Calendar
     private let now: () -> Date
 
@@ -117,6 +118,7 @@ public final class TaskService {
         energyRepository: any EnergyRepositoryProtocol,
         settingsRepository: any SettingsRepositoryProtocol,
         reminderService: ReminderService? = nil,
+        spotlightService: SpotlightIndexingService? = nil,
         calendar: Calendar = .current,
         now: @escaping () -> Date = { Date() }
     ) {
@@ -124,6 +126,7 @@ public final class TaskService {
         self.energyRepository = energyRepository
         self.settingsRepository = settingsRepository
         self.reminderService = reminderService
+        self.spotlightService = spotlightService
         self.calendar = calendar
         self.now = now
     }
@@ -212,6 +215,7 @@ public final class TaskService {
 
     public func deleteTask(id: UUID) throws {
         reminderService?.cancelTaskReminder(taskID: id)
+        try? spotlightService?.removeTask(id: id)
         try taskRepository.delete(id: id)
     }
 

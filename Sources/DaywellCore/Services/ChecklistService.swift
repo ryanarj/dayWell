@@ -3,15 +3,18 @@ import Foundation
 @MainActor
 public final class ChecklistService {
     private let repository: any ChecklistRepositoryProtocol
+    private let spotlightService: SpotlightIndexingService?
     private let calendar: Calendar
     private let now: () -> Date
 
     public init(
         repository: any ChecklistRepositoryProtocol,
+        spotlightService: SpotlightIndexingService? = nil,
         calendar: Calendar = .current,
         now: @escaping () -> Date = { Date() }
     ) {
         self.repository = repository
+        self.spotlightService = spotlightService
         self.calendar = calendar
         self.now = now
     }
@@ -75,6 +78,7 @@ public final class ChecklistService {
     }
 
     public func deleteChecklist(id: UUID) throws {
+        try? spotlightService?.removeChecklist(id: id)
         try repository.deleteChecklist(id: id)
     }
 

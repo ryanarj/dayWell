@@ -134,12 +134,14 @@ final class DaywellAppViewModel {
             scheduler: scheduler,
             calendar: calendar
         )
+        let spotlightService = SpotlightIndexingService()
         let energyService = EnergyService(repository: energyRepo, calendar: calendar, now: now)
         let taskService = TaskService(
             taskRepository: taskRepo,
             energyRepository: energyRepo,
             settingsRepository: settingsRepo,
             reminderService: reminderService,
+            spotlightService: spotlightService,
             calendar: calendar,
             now: now
         )
@@ -154,6 +156,7 @@ final class DaywellAppViewModel {
             routineRepository: routineRepo,
             taskRepository: taskRepo,
             reminderService: reminderService,
+            spotlightService: spotlightService,
             calendar: calendar,
             now: now
         )
@@ -162,7 +165,6 @@ final class DaywellAppViewModel {
             now: now
         )
         let checklistRepo = SwiftDataChecklistRepository(context: context)
-        let spotlightService = SpotlightIndexingService()
         let backupService = DaywellBackupService(context: context)
         #if canImport(CoreSpotlight)
         let spotlightClient: (any SpotlightIndexClientProtocol)? = CoreSpotlightClient()

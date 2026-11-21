@@ -135,6 +135,7 @@ struct DaywellRootTabView: View {
         let checklistRepo = SwiftDataChecklistRepository(context: modelContext)
         let checklistService = ChecklistService(
             repository: checklistRepo,
+            spotlightService: SpotlightIndexingService(),
             calendar: .current,
             now: clock
         )
