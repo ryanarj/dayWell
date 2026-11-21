@@ -161,18 +161,18 @@ Estimates assume a solo developer working with AI assistance. They are not commi
 
 | ID | Feature | Status |
 | --- | --- | --- |
-| DW-FIX-001 | Import restores `Routine.skippedDays` and active `ChecklistRun` | ⏳ Planned |
-| DW-FIX-002 | Replace import runs in one atomic transaction | ⏳ Planned |
-| DW-FIX-003 | Backup format v2 (PBKDF2-HMAC-SHA256 off main actor; v1 readable) | ⏳ Planned |
-| DW-FIX-004 | Control Center opens energy picker without silently recording level 3 | ⏳ Planned |
-| DW-FIX-005 | Reflection drafts survive `reload()` and tab switches | ⏳ Planned |
-| DW-FIX-006 | App-level `errorMessage` surfaces as a dismissible gentle banner | ⏳ Planned |
-| DW-FIX-007 | Deleted tasks and checklists are removed from Spotlight | ⏳ Planned |
-| DW-FIX-008 | Spotlight and widget deep links open the target task, checklist, or energy sheet | ⏳ Planned |
-| DW-FIX-009 | Removing a routine asks for confirmation | ⏳ Planned |
-| DW-FIX-010 | Foreground refresh updates greeting, day rollover, and widget completions | ⏳ Planned |
-| DW-FIX-011 | Calm store recovery copy and private logging | ⏳ Planned |
-| DW-FIX-012 | Clean up temporary backup export files and handle reset errors explicitly | ⏳ Planned |
+| DW-FIX-001 | Import restores `Routine.skippedDays` and active `ChecklistRun` | ✅ Done |
+| DW-FIX-002 | Replace import runs in one atomic transaction | ✅ Done |
+| DW-FIX-003 | Backup format v2 (PBKDF2-HMAC-SHA256 off main actor; v1 readable) | ✅ Done |
+| DW-FIX-004 | Control Center opens energy picker without silently recording level 3 | ✅ Done |
+| DW-FIX-005 | Reflection drafts survive `reload()` and tab switches | ✅ Done |
+| DW-FIX-006 | App-level `errorMessage` surfaces as a dismissible gentle banner | ✅ Done |
+| DW-FIX-007 | Deleted tasks and checklists are removed from Spotlight | ✅ Done |
+| DW-FIX-008 | Spotlight and widget deep links open the target task, checklist, or energy sheet | ✅ Done |
+| DW-FIX-009 | Removing a routine asks for confirmation | ✅ Done |
+| DW-FIX-010 | Foreground refresh updates greeting, day rollover, and widget completions | ✅ Done |
+| DW-FIX-011 | Calm store recovery copy and private logging | ✅ Done |
+| DW-FIX-012 | Clean up temporary backup export files and handle reset errors explicitly | ✅ Done |
 
 ### M2 — Efficiency (P1)
 
