@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import SwiftData
 import Testing
@@ -217,5 +218,129 @@ struct BackupServiceTests {
             #expect(restoredRun.checkedItemIDs == [item1.id])
             #expect(restoredRun.finishedAt == nil)
         }
+    }
+
+    @Test("DW-FIX-002 Replace import validates upfront and rolls back without losing existing data on corrupt payload")
+    @MainActor
+    func replaceImportIsAtomicOnInvalidPayload() throws {
+        let (targetContainer, targetContext) = try makeContext()
+        _ = targetContainer
+        let today = try LocalDay(isoString: "2026-11-10")
+        targetContext.insert(TaskItem(title: "Important existing task", scheduledDay: today))
+        targetContext.insert(EnergyEntry(day: today, level: 4))
+        try targetContext.save()
+
+        // Craft an encrypted v1 payload containing invalid task + duplicate energy day
+        let badPayload = DaywellBackupPayload(
+            tasks: [
+                TaskItemSnapshot(
+                    id: UUID(),
+                    title: "   ",
+                    notes: nil,
+                    priority: .essential,
+                    effort: 99,
+                    scheduledDay: today,
+                    isCompleted: false,
+                    completedAt: nil,
+                    createdAt: Date(),
+                    updatedAt: Date()
+                )
+            ],
+            energyEntries: [
+                EnergyEntrySnapshot(id: UUID(), day: today, level: 3, note: nil, updatedAt: Date()),
+                EnergyEntrySnapshot(id: UUID(), day: today, level: 4, note: nil, updatedAt: Date())
+            ],
+            reflections: [],
+            routines: [],
+            helpers: [],
+            checklists: []
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let plainData = try encoder.encode(badPayload)
+        let salt = Data(repeating: 7, count: 16)
+        let key = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: Data("Secret123".utf8)),
+            salt: salt,
+            info: Data("daywell-encrypted-backup-v1".utf8),
+            outputByteCount: 32
+        )
+        let combined = try #require(try AES.GCM.seal(plainData, using: key).combined)
+        var corruptBlob = Data("DWBK".utf8)
+        corruptBlob.append(UInt8(1))
+        corruptBlob.append(salt)
+        corruptBlob.append(combined)
+
+        let backupService = DaywellBackupService(context: targetContext)
+        #expect(throws: DaywellBackupError.invalidPasswordOrCorrupted) {
+            try backupService.importEncrypted(data: corruptBlob, password: "Secret123", mode: .replace)
+        }
+
+        let remainingTasks = try targetContext.fetch(FetchDescriptor<TaskItem>())
+        let remainingEnergy = try targetContext.fetch(FetchDescriptor<EnergyEntry>())
+        #expect(remainingTasks.count == 1)
+        #expect(remainingTasks.first?.title == "Important existing task")
+        #expect(remainingEnergy.count == 1)
+        #expect(remainingEnergy.first?.level == 4)
+    }
+
+    @Test("DW-FIX-002 Replace import over existing on-disk store with overlapping IDs and unique days succeeds atomically")
+    @MainActor
+    func replaceImportOverOverlappingOnDiskStoreSucceeds() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appending(path: "DaywellBackupAtomic-\(UUID().uuidString)", directoryHint: .isDirectory)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let env = DaywellStoreEnvironment(
+            appGroupURL: { nil },
+            applicationSupportURL: { tempRoot }
+        )
+        let container = try DaywellStore.make(inMemory: false, environment: env)
+        let context = container.mainContext
+        let today = try LocalDay(isoString: "2026-11-10")
+
+        let task = TaskItem(title: "Original task", priority: .essential, effort: 2, scheduledDay: today)
+        let energy = EnergyEntry(day: today, level: 3, note: "Steady")
+        let reflection = Reflection(day: today, wentWell: "Quiet tea")
+        let routine = Routine(title: "Stretch", weekdays: [.monday])
+        let checklist = Checklist(title: "Appointment")
+        let item = ChecklistItem(checklist: checklist, title: "ID card", sortOrder: 0)
+        let run = ChecklistRun(checklist: checklist, day: today, checkedItemIDs: [item.id])
+
+        context.insert(task)
+        context.insert(energy)
+        context.insert(reflection)
+        context.insert(routine)
+        context.insert(checklist)
+        context.insert(item)
+        context.insert(run)
+        try context.save()
+
+        let service = DaywellBackupService(context: context)
+        let backup = try service.exportEncrypted(password: "Pass123!")
+
+        // Mutate locally after export (same IDs / unique days, plus an extra task that should be replaced)
+        task.title = "Mutated locally"
+        energy.level = 1
+        reflection.wentWell = "Mutated reflection"
+        context.insert(TaskItem(title: "Extra local task", scheduledDay: today))
+        try context.save()
+
+        try service.importEncrypted(data: backup, password: "Pass123!", mode: .replace)
+
+        // Reopen store from disk to verify persistence
+        let reopened = try DaywellStore.make(inMemory: false, environment: env)
+        let reopenedContext = reopened.mainContext
+        let tasks = try reopenedContext.fetch(FetchDescriptor<TaskItem>())
+        let energies = try reopenedContext.fetch(FetchDescriptor<EnergyEntry>())
+        let reflections = try reopenedContext.fetch(FetchDescriptor<Reflection>())
+
+        #expect(tasks.count == 1)
+        #expect(tasks.first?.id == task.id)
+        #expect(tasks.first?.title == "Original task")
+        #expect(energies.count == 1)
+        #expect(energies.first?.level == 3)
+        #expect(reflections.count == 1)
+        #expect(reflections.first?.wentWell == "Quiet tea")
     }
 }

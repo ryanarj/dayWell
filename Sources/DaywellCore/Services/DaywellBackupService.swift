@@ -147,6 +147,7 @@ public final class DaywellBackupService: Sendable {
             throw DaywellBackupError.invalidPasswordOrCorrupted
         }
 
+        try validatePayload(payload)
         try applyPayload(payload, mode: mode)
     }
 
@@ -161,15 +162,114 @@ public final class DaywellBackupService: Sendable {
         )
     }
 
-    private func applyPayload(_ payload: DaywellBackupPayload, mode: ImportMode) throws {
-        if mode == .replace {
-            try deleteAllEntities()
+    private func validatePayload(_ payload: DaywellBackupPayload) throws {
+        var taskIDs = Set<UUID>()
+        for task in payload.tasks {
+            guard taskIDs.insert(task.id).inserted else {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+            do {
+                _ = try DaywellValidator.normalizeAndValidateTaskTitle(task.title)
+                try DaywellValidator.validateTaskEffort(task.effort)
+            } catch {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
         }
 
-        // Apply Tasks
-        let existingTaskIDs = Set(try context.fetch(FetchDescriptor<TaskItem>()).map { $0.id })
-        for t in payload.tasks {
-            if !existingTaskIDs.contains(t.id) {
+        var energyIDs = Set<UUID>()
+        var energyDays = Set<LocalDay>()
+        for entry in payload.energyEntries {
+            guard energyIDs.insert(entry.id).inserted,
+                  energyDays.insert(entry.day).inserted else {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+            do {
+                try DaywellValidator.validateEnergyLevel(entry.level)
+                _ = try DaywellValidator.normalizeAndValidateEnergyNote(entry.note)
+            } catch {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+        }
+
+        var reflectionIDs = Set<UUID>()
+        var reflectionDays = Set<LocalDay>()
+        for reflection in payload.reflections {
+            guard reflectionIDs.insert(reflection.id).inserted,
+                  reflectionDays.insert(reflection.day).inserted else {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+            do {
+                _ = try DaywellValidator.normalizeAndValidateReflectionFields(
+                    wentWell: reflection.wentWell,
+                    wasDifficult: reflection.wasDifficult,
+                    tomorrowNote: reflection.tomorrowNote
+                )
+            } catch {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+        }
+
+        var routineIDs = Set<UUID>()
+        for routine in payload.routines {
+            guard routineIDs.insert(routine.id).inserted else {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+            do {
+                _ = try DaywellValidator.normalizeAndValidateRoutineTitle(routine.title)
+                try DaywellValidator.validateTaskEffort(routine.effort)
+                try DaywellValidator.validateRoutineWeekdays(routine.weekdays)
+            } catch {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+        }
+
+        var helperIDs = Set<UUID>()
+        for helper in payload.helpers {
+            guard helperIDs.insert(helper.id).inserted else {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+            do {
+                _ = try DaywellValidator.normalizeAndValidateHelperRequestTitle(helper.title)
+            } catch {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+        }
+
+        var checklistIDs = Set<UUID>()
+        var checklistItemIDs = Set<UUID>()
+        var runIDs = Set<UUID>()
+        for checklist in payload.checklists {
+            guard checklistIDs.insert(checklist.id).inserted else {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+            do {
+                _ = try DaywellValidator.normalizeAndValidateChecklistTitle(checklist.title)
+                for item in checklist.items {
+                    guard checklistItemIDs.insert(item.id).inserted else {
+                        throw DaywellBackupError.invalidPasswordOrCorrupted
+                    }
+                    _ = try DaywellValidator.normalizeAndValidateChecklistItemTitle(item.title)
+                }
+            } catch {
+                throw DaywellBackupError.invalidPasswordOrCorrupted
+            }
+            if let run = checklist.activeRun {
+                guard runIDs.insert(run.id).inserted else {
+                    throw DaywellBackupError.invalidPasswordOrCorrupted
+                }
+            }
+        }
+    }
+
+    private func applyPayload(_ payload: DaywellBackupPayload, mode: ImportMode) throws {
+        do {
+            if mode == .replace {
+                try deleteAllEntities(save: false)
+            }
+
+            let existingTaskIDs: Set<UUID> =
+                mode == .replace ? [] : Set(try context.fetch(FetchDescriptor<TaskItem>()).map(\.id))
+            for t in payload.tasks where !existingTaskIDs.contains(t.id) {
                 let entity = TaskItem(
                     id: t.id,
                     title: t.title,
@@ -186,12 +286,12 @@ public final class DaywellBackupService: Sendable {
                 )
                 context.insert(entity)
             }
-        }
 
-        // Apply EnergyEntries
-        let existingEnergyDays = Set(try context.fetch(FetchDescriptor<EnergyEntry>()).map { $0.day })
-        for e in payload.energyEntries {
-            if !existingEnergyDays.contains(e.day.rawValue) {
+            let existingEnergyEntries = mode == .replace ? [] : try context.fetch(FetchDescriptor<EnergyEntry>())
+            let existingEnergyDays = Set(existingEnergyEntries.map(\.day))
+            let existingEnergyIDs = Set(existingEnergyEntries.map(\.id))
+            for e in payload.energyEntries
+            where !existingEnergyDays.contains(e.day.rawValue) && !existingEnergyIDs.contains(e.id) {
                 let entity = EnergyEntry(
                     id: e.id,
                     day: e.day,
@@ -201,12 +301,12 @@ public final class DaywellBackupService: Sendable {
                 )
                 context.insert(entity)
             }
-        }
 
-        // Apply Reflections
-        let existingReflectionDays = Set(try context.fetch(FetchDescriptor<Reflection>()).map { $0.day })
-        for r in payload.reflections {
-            if !existingReflectionDays.contains(r.day.rawValue) {
+            let existingReflections = mode == .replace ? [] : try context.fetch(FetchDescriptor<Reflection>())
+            let existingReflectionDays = Set(existingReflections.map(\.day))
+            let existingReflectionIDs = Set(existingReflections.map(\.id))
+            for r in payload.reflections
+            where !existingReflectionDays.contains(r.day.rawValue) && !existingReflectionIDs.contains(r.id) {
                 let entity = Reflection(
                     id: r.id,
                     day: r.day,
@@ -218,12 +318,10 @@ public final class DaywellBackupService: Sendable {
                 )
                 context.insert(entity)
             }
-        }
 
-        // Apply Routines
-        let existingRoutineIDs = Set(try context.fetch(FetchDescriptor<Routine>()).map { $0.id })
-        for ro in payload.routines {
-            if !existingRoutineIDs.contains(ro.id) {
+            let existingRoutineIDs: Set<UUID> =
+                mode == .replace ? [] : Set(try context.fetch(FetchDescriptor<Routine>()).map(\.id))
+            for ro in payload.routines where !existingRoutineIDs.contains(ro.id) {
                 let entity = Routine(
                     id: ro.id,
                     title: ro.title,
@@ -237,12 +335,10 @@ public final class DaywellBackupService: Sendable {
                 )
                 context.insert(entity)
             }
-        }
 
-        // Apply Helpers
-        let existingHelperIDs = Set(try context.fetch(FetchDescriptor<HelperRequest>()).map { $0.id })
-        for h in payload.helpers {
-            if !existingHelperIDs.contains(h.id) {
+            let existingHelperIDs: Set<UUID> =
+                mode == .replace ? [] : Set(try context.fetch(FetchDescriptor<HelperRequest>()).map(\.id))
+            for h in payload.helpers where !existingHelperIDs.contains(h.id) {
                 let entity = HelperRequest(
                     id: h.id,
                     title: h.title,
@@ -254,12 +350,10 @@ public final class DaywellBackupService: Sendable {
                 )
                 context.insert(entity)
             }
-        }
 
-        // Apply Checklists
-        let existingChecklistIDs = Set(try context.fetch(FetchDescriptor<Checklist>()).map { $0.id })
-        for c in payload.checklists {
-            if !existingChecklistIDs.contains(c.id) {
+            let existingChecklistIDs: Set<UUID> =
+                mode == .replace ? [] : Set(try context.fetch(FetchDescriptor<Checklist>()).map(\.id))
+            for c in payload.checklists where !existingChecklistIDs.contains(c.id) {
                 let checklist = Checklist(
                     id: c.id,
                     title: c.title,
@@ -293,12 +387,19 @@ public final class DaywellBackupService: Sendable {
                     context.insert(runEntity)
                 }
             }
-        }
 
-        try context.save()
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 
     public func deleteAllEntities() throws {
+        try deleteAllEntities(save: true)
+    }
+
+    private func deleteAllEntities(save: Bool) throws {
         for item in try context.fetch(FetchDescriptor<TaskItem>()) { context.delete(item) }
         for item in try context.fetch(FetchDescriptor<EnergyEntry>()) { context.delete(item) }
         for item in try context.fetch(FetchDescriptor<Reflection>()) { context.delete(item) }
@@ -307,6 +408,8 @@ public final class DaywellBackupService: Sendable {
         for item in try context.fetch(FetchDescriptor<ChecklistRun>()) { context.delete(item) }
         for item in try context.fetch(FetchDescriptor<ChecklistItem>()) { context.delete(item) }
         for item in try context.fetch(FetchDescriptor<Checklist>()) { context.delete(item) }
-        try context.save()
+        if save {
+            try context.save()
+        }
     }
 }
