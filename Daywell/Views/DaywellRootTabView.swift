@@ -8,6 +8,7 @@ import CoreSpotlight
 struct DaywellRootTabView: View {
     @Bindable var viewModel: DaywellAppViewModel
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.scenePhase) private var scenePhase
     @State private var prepareViewModel: PrepareViewModel?
     @State private var reflectViewModel: ReflectViewModel?
     @State private var showingSettings = false
@@ -60,6 +61,12 @@ struct DaywellRootTabView: View {
             viewModel.refresh()
             prepareViewModel?.reload()
             reflectViewModel?.reload()
+        }
+        .onChange(of: scenePhase) { _, newPhase in
+            if newPhase == .active {
+                prepareViewModel?.reload()
+                reflectViewModel?.reload()
+            }
         }
         .onOpenURL { url in
             viewModel.handleOpenURL(url)

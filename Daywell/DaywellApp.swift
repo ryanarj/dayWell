@@ -73,6 +73,7 @@ struct DaywellApp: App {
                         if newPhase == .background {
                             appViewModel.appLockManager.sceneDidEnterBackground()
                         } else if newPhase == .active {
+                            appViewModel.refreshOnForeground()
                             if appViewModel.appLockManager.sceneWillEnterForeground() {
                                 Task {
                                     await appViewModel.authenticateAppLock()

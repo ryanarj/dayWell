@@ -505,6 +505,11 @@ final class DaywellAppViewModel {
         }
     }
 
+    func refreshOnForeground() {
+        consumeRouteBridgeIfNeeded()
+        refresh()
+    }
+
     func clearPendingRoute() {
         pendingRoute = nil
     }
