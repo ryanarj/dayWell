@@ -1,5 +1,7 @@
+import CommonCrypto
 import CryptoKit
 import Foundation
+import Security
 import SwiftData
 
 public enum ImportMode: Hashable, Sendable {
@@ -46,8 +48,12 @@ public struct DaywellBackupPayload: Codable, Sendable {
 
 @MainActor
 public final class DaywellBackupService: Sendable {
-    private static let magicHeader = Data("DWBK".utf8)
-    private static let infoString = Data("daywell-encrypted-backup-v1".utf8)
+    nonisolated public static let defaultPBKDF2Rounds: UInt32 = 600_000
+    nonisolated public static let minPBKDF2Rounds: UInt32 = 10_000
+    nonisolated public static let maxPBKDF2Rounds: UInt32 = 5_000_000
+
+    nonisolated private static let magicHeader = Data("DWBK".utf8)
+    nonisolated private static let infoString = Data("daywell-encrypted-backup-v1".utf8)
     private let context: ModelContext
 
     public init(context: ModelContext) {
@@ -58,7 +64,41 @@ public final class DaywellBackupService: Sendable {
         guard !password.isEmpty else {
             throw DaywellBackupError.emptyPassword
         }
+        let payload = try collectPayload()
+        return try Self.encodeAndSealV2(payload: payload, password: password)
+    }
 
+    public func exportEncryptedAsync(password: String) async throws -> Data {
+        guard !password.isEmpty else {
+            throw DaywellBackupError.emptyPassword
+        }
+        let payload = try collectPayload()
+        return try await Task.detached(priority: .userInitiated) {
+            try Self.encodeAndSealV2(payload: payload, password: password)
+        }.value
+    }
+
+    public func importEncrypted(data: Data, password: String, mode: ImportMode) throws {
+        guard !password.isEmpty else {
+            throw DaywellBackupError.emptyPassword
+        }
+        let payload = try Self.openAndDecode(data: data, password: password)
+        try validatePayload(payload)
+        try applyPayload(payload, mode: mode)
+    }
+
+    public func importEncryptedAsync(data: Data, password: String, mode: ImportMode) async throws {
+        guard !password.isEmpty else {
+            throw DaywellBackupError.emptyPassword
+        }
+        let payload = try await Task.detached(priority: .userInitiated) {
+            try Self.openAndDecode(data: data, password: password)
+        }.value
+        try validatePayload(payload)
+        try applyPayload(payload, mode: mode)
+    }
+
+    private func collectPayload() throws -> DaywellBackupPayload {
         let taskRepo = SwiftDataTaskRepository(context: context)
         let energyRepo = SwiftDataEnergyRepository(context: context)
         let reflectionRepo = SwiftDataReflectionRepository(context: context)
@@ -66,100 +106,156 @@ public final class DaywellBackupService: Sendable {
         let helperRepo = SwiftDataHelperRepository(context: context)
         let checklistRepo = SwiftDataChecklistRepository(context: context)
 
-        let tasks = try taskRepo.fetchAll()
-        let energyEntries = try energyRepo.allEntries()
-        let reflections = try reflectionRepo.allReflections()
-        let routines = try routineRepo.fetchAll()
-        let helpers = try helperRepo.fetchAll()
-        let checklists = try checklistRepo.allChecklists()
-
-        let payload = DaywellBackupPayload(
-            tasks: tasks,
-            energyEntries: energyEntries,
-            reflections: reflections,
-            routines: routines,
-            helpers: helpers,
-            checklists: checklists
+        return DaywellBackupPayload(
+            tasks: try taskRepo.fetchAll(),
+            energyEntries: try energyRepo.allEntries(),
+            reflections: try reflectionRepo.allReflections(),
+            routines: try routineRepo.fetchAll(),
+            helpers: try helperRepo.fetchAll(),
+            checklists: try checklistRepo.allChecklists()
         )
+    }
 
+    nonisolated private static func encodeAndSealV2(
+        payload: DaywellBackupPayload,
+        password: String,
+        rounds: UInt32 = defaultPBKDF2Rounds
+    ) throws -> Data {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let plainData = try encoder.encode(payload)
+        return try sealV2(plainData: plainData, password: password, rounds: rounds)
+    }
 
-        // Generate 16 bytes of random salt
+    nonisolated static func sealV2(
+        plainData: Data,
+        password: String,
+        rounds: UInt32 = defaultPBKDF2Rounds
+    ) throws -> Data {
         var saltBytes = [UInt8](repeating: 0, count: 16)
-        _ = SecRandomCopyBytes(kSecRandomDefault, saltBytes.count, &saltBytes)
+        let randomStatus = SecRandomCopyBytes(kSecRandomDefault, saltBytes.count, &saltBytes)
+        guard randomStatus == errSecSuccess else {
+            throw DaywellBackupError.invalidFormat
+        }
         let salt = Data(saltBytes)
 
-        let key = deriveKey(password: password, salt: salt)
+        let key = try deriveKeyV2(password: password, salt: salt, rounds: rounds)
         let sealedBox = try AES.GCM.seal(plainData, using: key)
         guard let combined = sealedBox.combined else {
             throw DaywellBackupError.invalidFormat
         }
 
         var result = Data()
-        result.append(Self.magicHeader)
-        result.append(UInt8(1)) // format version
+        result.append(magicHeader)
+        result.append(UInt8(2)) // format version 2 (PBKDF2-HMAC-SHA256)
         result.append(salt)
+        var bigEndianRounds = rounds.bigEndian
+        withUnsafeBytes(of: &bigEndianRounds) {
+            result.append(contentsOf: $0)
+        }
         result.append(combined)
         return result
     }
 
-    public func importEncrypted(data: Data, password: String, mode: ImportMode) throws {
-        guard !password.isEmpty else {
-            throw DaywellBackupError.emptyPassword
-        }
-
-        guard data.count > Self.magicHeader.count + 1 + 16 else {
-            throw DaywellBackupError.invalidFormat
-        }
-
-        let header = data.prefix(Self.magicHeader.count)
-        guard header == Self.magicHeader else {
-            throw DaywellBackupError.invalidFormat
-        }
-
-        let formatVersion = data[Self.magicHeader.count]
-        guard formatVersion == 1 else {
-            throw DaywellBackupError.invalidFormat
-        }
-
-        let saltStart = Self.magicHeader.count + 1
-        let salt = data.subdata(in: saltStart..<(saltStart + 16))
-        let cipherData = data.subdata(in: (saltStart + 16)..<data.count)
-
-        let key = deriveKey(password: password, salt: salt)
-
-        let decryptedData: Data
-        do {
-            let sealedBox = try AES.GCM.SealedBox(combined: cipherData)
-            decryptedData = try AES.GCM.open(sealedBox, using: key)
-        } catch {
-            throw DaywellBackupError.invalidPasswordOrCorrupted
-        }
-
+    nonisolated static func openAndDecode(data: Data, password: String) throws -> DaywellBackupPayload {
+        let decryptedData = try openEncrypted(data: data, password: password)
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let payload: DaywellBackupPayload
         do {
-            payload = try decoder.decode(DaywellBackupPayload.self, from: decryptedData)
+            return try decoder.decode(DaywellBackupPayload.self, from: decryptedData)
         } catch {
             throw DaywellBackupError.invalidPasswordOrCorrupted
         }
-
-        try validatePayload(payload)
-        try applyPayload(payload, mode: mode)
     }
 
-    private func deriveKey(password: String, salt: Data) -> SymmetricKey {
+    nonisolated static func openEncrypted(data: Data, password: String) throws -> Data {
+        guard data.count > magicHeader.count + 1 + 16 else {
+            throw DaywellBackupError.invalidFormat
+        }
+        let header = data.prefix(magicHeader.count)
+        guard header == magicHeader else {
+            throw DaywellBackupError.invalidFormat
+        }
+
+        let formatVersion = data[magicHeader.count]
+        let saltStart = magicHeader.count + 1
+        let salt = data.subdata(in: saltStart..<(saltStart + 16))
+        let key: SymmetricKey
+        let cipherData: Data
+
+        switch formatVersion {
+        case 1:
+            cipherData = data.subdata(in: (saltStart + 16)..<data.count)
+            key = deriveKeyV1(password: password, salt: salt)
+        case 2:
+            let roundsStart = saltStart + 16
+            let roundsEnd = roundsStart + 4
+            guard data.count > roundsEnd else {
+                throw DaywellBackupError.invalidFormat
+            }
+            let roundsBytes = data.subdata(in: roundsStart..<roundsEnd)
+            let rounds = roundsBytes.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+            guard (minPBKDF2Rounds...maxPBKDF2Rounds).contains(rounds) else {
+                throw DaywellBackupError.invalidFormat
+            }
+            cipherData = data.subdata(in: roundsEnd..<data.count)
+            key = try deriveKeyV2(password: password, salt: salt, rounds: rounds)
+        default:
+            throw DaywellBackupError.invalidFormat
+        }
+
+        do {
+            let sealedBox = try AES.GCM.SealedBox(combined: cipherData)
+            return try AES.GCM.open(sealedBox, using: key)
+        } catch {
+            throw DaywellBackupError.invalidPasswordOrCorrupted
+        }
+    }
+
+    nonisolated private static func deriveKeyV1(password: String, salt: Data) -> SymmetricKey {
         let passwordData = Data(password.utf8)
         let keyMaterial = SymmetricKey(data: passwordData)
         return HKDF<SHA256>.deriveKey(
             inputKeyMaterial: keyMaterial,
             salt: salt,
-            info: Self.infoString,
+            info: infoString,
             outputByteCount: 32
         )
+    }
+
+    nonisolated static func deriveKeyV2(
+        password: String,
+        salt: Data,
+        rounds: UInt32 = defaultPBKDF2Rounds
+    ) throws -> SymmetricKey {
+        guard (minPBKDF2Rounds...maxPBKDF2Rounds).contains(rounds) else {
+            throw DaywellBackupError.invalidFormat
+        }
+        let passwordBytes = Array(password.utf8)
+        let saltBytes = Array(salt)
+        var derivedKey = [UInt8](repeating: 0, count: 32)
+
+        let status = derivedKey.withUnsafeMutableBufferPointer { derivedPtr in
+            saltBytes.withUnsafeBufferPointer { saltPtr in
+                passwordBytes.withUnsafeBufferPointer { passPtr in
+                    CCKeyDerivationPBKDF(
+                        CCPBKDFAlgorithm(kCCPBKDF2),
+                        passPtr.baseAddress,
+                        passPtr.count,
+                        saltPtr.baseAddress,
+                        saltPtr.count,
+                        CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256),
+                        rounds,
+                        derivedPtr.baseAddress,
+                        derivedPtr.count
+                    )
+                }
+            }
+        }
+        guard status == kCCSuccess else {
+            throw DaywellBackupError.invalidFormat
+        }
+        return SymmetricKey(data: Data(derivedKey))
     }
 
     private func validatePayload(_ payload: DaywellBackupPayload) throws {

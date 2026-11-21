@@ -588,11 +588,26 @@ final class DaywellAppViewModel {
         return try backupService.exportEncrypted(password: password)
     }
 
+    func exportEncryptedBackupAsync(password: String) async throws -> Data {
+        guard let backupService else {
+            throw DaywellBackupError.invalidFormat
+        }
+        return try await backupService.exportEncryptedAsync(password: password)
+    }
+
     func importEncryptedBackup(data: Data, password: String, mode: ImportMode) throws {
         guard let backupService else {
             throw DaywellBackupError.invalidFormat
         }
         try backupService.importEncrypted(data: data, password: password, mode: mode)
+        refresh()
+    }
+
+    func importEncryptedBackupAsync(data: Data, password: String, mode: ImportMode) async throws {
+        guard let backupService else {
+            throw DaywellBackupError.invalidFormat
+        }
+        try await backupService.importEncryptedAsync(data: data, password: password, mode: mode)
         refresh()
     }
 

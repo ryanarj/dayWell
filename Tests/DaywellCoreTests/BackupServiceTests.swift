@@ -343,4 +343,124 @@ struct BackupServiceTests {
         #expect(reflections.count == 1)
         #expect(reflections.first?.wentWell == "Quiet tea")
     }
+
+    @Test("DW-FIX-003 Export writes format v2 header with PBKDF2 rounds and round-trips asynchronously")
+    @MainActor
+    func exportFormatV2HeaderAndAsyncRoundTrip() async throws {
+        let (sourceContainer, sourceContext) = try makeContext()
+        _ = sourceContainer
+        let today = try LocalDay(isoString: "2026-11-10")
+        sourceContext.insert(TaskItem(title: "Async v2 task", scheduledDay: today))
+        try sourceContext.save()
+
+        let serviceA = DaywellBackupService(context: sourceContext)
+        let encrypted = try await serviceA.exportEncryptedAsync(password: "StrongPass!2026")
+
+        // Header: "DWBK" (4) | version = 2 (1) | salt (16) | rounds big-endian (4)
+        #expect(encrypted.count > 25)
+        #expect(encrypted.prefix(4) == Data("DWBK".utf8))
+        #expect(encrypted[4] == 2)
+        let roundsBytes = encrypted.subdata(in: 21..<25)
+        let rounds = roundsBytes.reduce(UInt32(0)) { ($0 << 8) | UInt32($1) }
+        #expect(rounds == DaywellBackupService.defaultPBKDF2Rounds)
+
+        let (targetContainer, targetContext) = try makeContext()
+        _ = targetContainer
+        let serviceB = DaywellBackupService(context: targetContext)
+        try await serviceB.importEncryptedAsync(data: encrypted, password: "StrongPass!2026", mode: .replace)
+
+        let restoredTasks = try targetContext.fetch(FetchDescriptor<TaskItem>())
+        #expect(restoredTasks.count == 1)
+        #expect(restoredTasks.first?.title == "Async v2 task")
+    }
+
+    @Test("DW-FIX-003 Import remains backward-compatible with v1 HKDF backup files")
+    @MainActor
+    func importRemainsCompatibleWithV1HKDF() async throws {
+        let today = try LocalDay(isoString: "2026-11-10")
+        let v1Payload = DaywellBackupPayload(
+            tasks: [
+                TaskItemSnapshot(
+                    id: UUID(),
+                    title: "Legacy v1 task",
+                    notes: "From HKDF export",
+                    priority: .optional,
+                    effort: 2,
+                    scheduledDay: today,
+                    isCompleted: false,
+                    completedAt: nil,
+                    createdAt: Date(),
+                    updatedAt: Date()
+                )
+            ],
+            energyEntries: [],
+            reflections: [],
+            routines: [],
+            helpers: [],
+            checklists: []
+        )
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let plainData = try encoder.encode(v1Payload)
+        let salt = Data((0..<16).map(UInt8.init))
+        let key = HKDF<SHA256>.deriveKey(
+            inputKeyMaterial: SymmetricKey(data: Data("V1Password!".utf8)),
+            salt: salt,
+            info: Data("daywell-encrypted-backup-v1".utf8),
+            outputByteCount: 32
+        )
+        let combined = try #require(try AES.GCM.seal(plainData, using: key).combined)
+        var v1Data = Data("DWBK".utf8)
+        v1Data.append(UInt8(1))
+        v1Data.append(salt)
+        v1Data.append(combined)
+
+        let (targetContainer, targetContext) = try makeContext()
+        _ = targetContainer
+        let service = DaywellBackupService(context: targetContext)
+        try await service.importEncryptedAsync(data: v1Data, password: "V1Password!", mode: .replace)
+
+        let restoredTasks = try targetContext.fetch(FetchDescriptor<TaskItem>())
+        #expect(restoredTasks.count == 1)
+        #expect(restoredTasks.first?.title == "Legacy v1 task")
+    }
+
+    @Test("DW-FIX-003 Unknown format version or absurd round count throws invalidFormat")
+    @MainActor
+    func unknownVersionOrInvalidRoundsThrowsInvalidFormat() throws {
+        let (container, context) = try makeContext()
+        _ = container
+        let service = DaywellBackupService(context: context)
+
+        var unknownVersionBlob = Data("DWBK".utf8)
+        unknownVersionBlob.append(UInt8(99))
+        unknownVersionBlob.append(Data(repeating: 1, count: 48))
+
+        #expect(throws: DaywellBackupError.invalidFormat) {
+            try service.importEncrypted(data: unknownVersionBlob, password: "Pass", mode: .replace)
+        }
+
+        // Format v2 with rounds = 0 (below minPBKDF2Rounds)
+        var zeroRoundsBlob = Data("DWBK".utf8)
+        zeroRoundsBlob.append(UInt8(2))
+        zeroRoundsBlob.append(Data(repeating: 2, count: 16)) // salt
+        zeroRoundsBlob.append(contentsOf: [0, 0, 0, 0]) // 0 rounds
+        zeroRoundsBlob.append(Data(repeating: 3, count: 32))
+
+        #expect(throws: DaywellBackupError.invalidFormat) {
+            try service.importEncrypted(data: zeroRoundsBlob, password: "Pass", mode: .replace)
+        }
+
+        // Format v2 with rounds = 100_000_000 (above maxPBKDF2Rounds)
+        var hugeRoundsBlob = Data("DWBK".utf8)
+        hugeRoundsBlob.append(UInt8(2))
+        hugeRoundsBlob.append(Data(repeating: 2, count: 16)) // salt
+        var hugeBigEndian = UInt32(100_000_000).bigEndian
+        withUnsafeBytes(of: &hugeBigEndian) { hugeRoundsBlob.append(contentsOf: $0) }
+        hugeRoundsBlob.append(Data(repeating: 3, count: 32))
+
+        #expect(throws: DaywellBackupError.invalidFormat) {
+            try service.importEncrypted(data: hugeRoundsBlob, password: "Pass", mode: .replace)
+        }
+    }
 }
