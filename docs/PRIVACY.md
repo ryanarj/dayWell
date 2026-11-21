@@ -25,7 +25,7 @@
 | PRIV-R5 | No personal data in logs | `os.Logger` with `.private` interpolation for user content | Code review rule in AGENTS.md, log audit |
 | PRIV-R6 | No personal content in notifications by default | Generic notification text unless the user opts in | Unit test on notification content builder (DW-REM-004) |
 | PRIV-R7 | Sharing is always user-initiated | `ShareLink` / share sheet only after a user tap | UI test (DW-HELP-003) |
-| PRIV-R8 | Export is encrypted and user-initiated | AES-GCM with a password-derived key | Round-trip + wrong-password tests (DW-PRIV-005) |
+| PRIV-R8 | Export is encrypted and user-initiated | AES-GCM with a PBKDF2-HMAC-SHA256 password-derived key (v1 HKDF backups remain readable) | Round-trip + wrong-password tests (DW-PRIV-005, DW-FIX-003) |
 | PRIV-R9 | Full deletion | "Delete all my data" removes the store and the Spotlight index, cancels notifications, and reloads widgets | Integration test (DW-PRIV-006) |
 | PRIV-R10 | Optional app lock | Face ID / passcode via LocalAuthentication; privacy cover in the app switcher | UI test (DW-PRIV-004) |
 | PRIV-R11 | Lock Screen redaction | Widgets mark content with `.privacySensitive()`; optional redaction setting | Widget preview tests (DW-SYS-007) |

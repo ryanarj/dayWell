@@ -27,6 +27,7 @@ flowchart LR
     P4 --> P5["5 Widgets, Siri, Control Center"]
     P5 --> P6["6 Privacy, polish, release-ready"]
     P6 --> R(("v1.0 local build"))
+    R --> P7["7 v1.1 polish"]
 ```
 
 | Phase | Theme | Estimate | Status |
@@ -38,6 +39,7 @@ flowchart LR
 | 4 | Reminders, Routines, Helpers | Week 4 | ✅ Done |
 | 5 | System integrations | Week 5 | ✅ Done |
 | 6 | Privacy hardening, polish, release-ready | Week 6–7 | ✅ Done |
+| 7 | v1.1 Polish (Fixes, Efficiency, Ease of Use) | — | 🚧 In Progress |
 
 Estimates assume a solo developer working with AI assistance. They are not commitments.
 
@@ -152,6 +154,52 @@ Estimates assume a solo developer working with AI assistance. They are not commi
 | DW-QA-001 | XCUITest end-to-end suite |
 | DW-QA-002 | Edge-case tests: time zone, DST, midnight, backgrounding, migration failure, low storage |
 | DW-REL-001 | Release-ready checklist; App Store submission once a paid account exists |
+
+## Phase 7 — v1.1 Polish
+
+### M1 — Fixes (P0)
+
+| ID | Feature | Status |
+| --- | --- | --- |
+| DW-FIX-001 | Import restores `Routine.skippedDays` and active `ChecklistRun` | ⏳ Planned |
+| DW-FIX-002 | Replace import runs in one atomic transaction | ⏳ Planned |
+| DW-FIX-003 | Backup format v2 (PBKDF2-HMAC-SHA256 off main actor; v1 readable) | ⏳ Planned |
+| DW-FIX-004 | Control Center opens energy picker without silently recording level 3 | ⏳ Planned |
+| DW-FIX-005 | Reflection drafts survive `reload()` and tab switches | ⏳ Planned |
+| DW-FIX-006 | App-level `errorMessage` surfaces as a dismissible gentle banner | ⏳ Planned |
+| DW-FIX-007 | Deleted tasks and checklists are removed from Spotlight | ⏳ Planned |
+| DW-FIX-008 | Spotlight and widget deep links open the target task, checklist, or energy sheet | ⏳ Planned |
+| DW-FIX-009 | Removing a routine asks for confirmation | ⏳ Planned |
+| DW-FIX-010 | Foreground refresh updates greeting, day rollover, and widget completions | ⏳ Planned |
+| DW-FIX-011 | Calm store recovery copy and private logging | ⏳ Planned |
+| DW-FIX-012 | Clean up temporary backup export files and handle reset errors explicitly | ⏳ Planned |
+
+### M2 — Efficiency (P1)
+
+| ID | Feature | Status |
+| --- | --- | --- |
+| DW-PERF-001 | Targeted task queries using `#Index` on `scheduledDay` | ⏳ Planned |
+| DW-PERF-002 | `TodayService`, `RoutineService`, and `rescheduleMany` avoid `fetchAll()` | ⏳ Planned |
+| DW-PERF-003 | Scoped refreshes driven by pure `RefreshPolicy` in `DaywellCore` | ⏳ Planned |
+| DW-PERF-004 | Routine instances materialized once per day and on routine changes | ⏳ Planned |
+| DW-PERF-005 | Gate widget timeline reloads and Spotlight syncs to relevant mutations | ⏳ Planned |
+| DW-PERF-006 | Tab switches reload only the visible tab when stale | ⏳ Planned |
+
+### M3 — Ease of Use (P2)
+
+| ID | Feature | Status |
+| --- | --- | --- |
+| DW-EASE-001 | One-tap inline energy check-in on Today | ⏳ Planned |
+| DW-EASE-002 | Direct row actions on Today (menu + context menu) | ⏳ Planned |
+| DW-EASE-003 | Gentle Undo toast for Move to tomorrow and Skip today | ⏳ Planned |
+| DW-EASE-004 | Actionable Gentle Day suggestion in effort budget hint | ⏳ Planned |
+| DW-EASE-005 | Quick Add keyboard submit and optional When/Effort pills | ⏳ Planned |
+| DW-EASE-006 | Reflect multi-line inputs, conditional empty state, and cleaner layout | ⏳ Planned |
+| DW-EASE-007 | Reflect month-browsable calendar | ⏳ Planned |
+| DW-EASE-008 | Prepare checklist-first order, collapsible templates, drag reorder | ⏳ Planned |
+| DW-EASE-009 | Routine edit and pause/resume | ⏳ Planned |
+| DW-EASE-010 | Segmented switchers for Routines in Tasks and Helpers in Prepare | ⏳ Planned |
+| DW-EASE-011 | Widgets use design-system `sun.max` instead of `bolt.heart` | ⏳ Planned |
 
 ## Backlog (after v1.0)
 
