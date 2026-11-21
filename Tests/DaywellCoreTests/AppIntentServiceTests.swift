@@ -148,4 +148,20 @@ struct AppIntentServiceTests {
         let shortcuts = DaywellAppShortcutsProvider.appShortcuts
         #expect(shortcuts.count == 3)
     }
+
+    @Test("DW-FIX-004 OpenEnergyCheckInIntent queues energy route without mutating stored energy")
+    @MainActor
+    func openEnergyCheckInIntentQueuesRouteWithoutMutatingEnergy() async throws {
+        let container = try DaywellStore.make(inMemory: true)
+        let context = container.mainContext
+        _ = DaywellRouteBridge.shared.consumePendingRoute()
+
+        let intent = OpenEnergyCheckInIntent()
+        #expect(OpenEnergyCheckInIntent.openAppWhenRun == true)
+        _ = try await intent.perform()
+
+        #expect(DaywellRouteBridge.shared.consumePendingRoute() == .energy)
+        let entries = try SwiftDataEnergyRepository(context: context).allEntries()
+        #expect(entries.isEmpty)
+    }
 }

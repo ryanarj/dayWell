@@ -83,6 +83,20 @@ public struct SetEnergyIntent: AppIntent {
     }
 }
 
+public struct OpenEnergyCheckInIntent: AppIntent {
+    public static let title: LocalizedStringResource = "Check in with Daywell energy"
+    public static let description = IntentDescription("Opens Daywell to today's energy check-in.")
+    public static let openAppWhenRun: Bool = true
+
+    public init() {}
+
+    @MainActor
+    public func perform() async throws -> some IntentResult {
+        DaywellRouteBridge.shared.enqueue(.energy)
+        return .result()
+    }
+}
+
 public struct TodaySummaryIntent: AppIntent {
     public static let title: LocalizedStringResource = "What's on today in Daywell?"
     public static let description = IntentDescription("Returns a summary of today's energy and scheduled tasks.")
