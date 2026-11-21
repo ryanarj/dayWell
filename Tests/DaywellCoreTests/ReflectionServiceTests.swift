@@ -177,4 +177,60 @@ struct ReflectionServiceTests {
         )
         #expect(try service.shouldShowEveningPrompt() == false)
     }
+
+    @Test("DW-FIX-005 ReflectionDraft detects unsaved edits and preserves dirty draft on reload")
+    func reflectionDraftPreservesDirtyEditsOnReload() throws {
+        let day = try LocalDay(isoString: "2026-11-10")
+        let saved = ReflectionSnapshot(
+            id: UUID(),
+            day: day,
+            wentWell: "Warm soup",
+            wasDifficult: nil,
+            tomorrowNote: "Sleep in",
+            createdAt: Date(),
+            updatedAt: Date()
+        )
+
+        // Clean draft matches saved entry
+        var draft = ReflectionDraft(from: saved)
+        #expect(draft.isDirty(comparedTo: saved) == false)
+        #expect(draft.canSave == true)
+
+        // When clean, a reload with updated saved data replaces the draft
+        let updatedSaved = ReflectionSnapshot(
+            id: saved.id,
+            day: day,
+            wentWell: "Warm soup and a movie",
+            wasDifficult: nil,
+            tomorrowNote: "Sleep in",
+            createdAt: saved.createdAt,
+            updatedAt: Date()
+        )
+        let reloadedClean = draft.reconcilingReload(
+            previousSaved: saved,
+            newSaved: updatedSaved,
+            dayChanged: false
+        )
+        #expect(reloadedClean.wentWell == "Warm soup and a movie")
+
+        // When user edits the draft (dirty), reload on the same day preserves user's unsaved text
+        draft.wasDifficult = "Long phone call"
+        #expect(draft.isDirty(comparedTo: saved) == true)
+        let reloadedDirty = draft.reconcilingReload(
+            previousSaved: saved,
+            newSaved: saved,
+            dayChanged: false
+        )
+        #expect(reloadedDirty.wasDifficult == "Long phone call")
+        #expect(reloadedDirty.wentWell == "Warm soup")
+
+        // Switching to another day always loads the newly selected day's saved entry
+        let switchedDayDraft = draft.reconcilingReload(
+            previousSaved: saved,
+            newSaved: nil,
+            dayChanged: true
+        )
+        #expect(switchedDayDraft == ReflectionDraft(from: nil))
+        #expect(switchedDayDraft.canSave == false)
+    }
 }

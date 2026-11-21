@@ -10,9 +10,19 @@ final class ReflectViewModel {
     private let now: () -> Date
 
     var selectedDay: LocalDay
-    var wentWellDraft: String = ""
-    var wasDifficultDraft: String = ""
-    var tomorrowNoteDraft: String = ""
+    var draft: ReflectionDraft = ReflectionDraft()
+    var wentWellDraft: String {
+        get { draft.wentWell }
+        set { draft.wentWell = newValue }
+    }
+    var wasDifficultDraft: String {
+        get { draft.wasDifficult }
+        set { draft.wasDifficult = newValue }
+    }
+    var tomorrowNoteDraft: String {
+        get { draft.tomorrowNote }
+        set { draft.tomorrowNote = newValue }
+    }
     var calendarDays: [ReflectionCalendarDay] = []
     var selectedReflection: ReflectionSnapshot?
     var shouldShowEveningPrompt: Bool = false
@@ -36,9 +46,7 @@ final class ReflectViewModel {
     }
 
     var canSaveCurrentDraft: Bool {
-        !wentWellDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || !wasDifficultDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            || !tomorrowNoteDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        draft.canSave
     }
 
     func reload() {
@@ -46,13 +54,14 @@ final class ReflectViewModel {
             let currentToday = today
             let startDay = currentToday.adding(days: -13, calendar: calendar)
             calendarDays = try service.calendarDays(from: startDay, to: currentToday)
-            selectedReflection = try service.reflection(on: selectedDay)
-            if selectedDay == currentToday {
-                let todayEntry = selectedReflection
-                wentWellDraft = todayEntry?.wentWell ?? ""
-                wasDifficultDraft = todayEntry?.wasDifficult ?? ""
-                tomorrowNoteDraft = todayEntry?.tomorrowNote ?? ""
-            }
+            let previousSaved = selectedReflection
+            let latestSaved = try service.reflection(on: selectedDay)
+            selectedReflection = latestSaved
+            draft = draft.reconcilingReload(
+                previousSaved: previousSaved,
+                newSaved: latestSaved,
+                dayChanged: false
+            )
             shouldShowEveningPrompt = try service.shouldShowEveningPrompt()
             isEveningPromptEnabled = try service.isEveningPromptEnabled()
             errorMessage = nil
@@ -64,13 +73,17 @@ final class ReflectViewModel {
     }
 
     func selectDay(_ day: LocalDay) {
+        let dayChanged = selectedDay != day
         selectedDay = day
         do {
+            let previousSaved = selectedReflection
             let entry = try service.reflection(on: day)
             selectedReflection = entry
-            wentWellDraft = entry?.wentWell ?? ""
-            wasDifficultDraft = entry?.wasDifficult ?? ""
-            tomorrowNoteDraft = entry?.tomorrowNote ?? ""
+            draft = draft.reconcilingReload(
+                previousSaved: previousSaved,
+                newSaved: entry,
+                dayChanged: dayChanged || !draft.isDirty(comparedTo: previousSaved)
+            )
             savedConfirmationVisible = false
             errorMessage = nil
         } catch {
@@ -81,12 +94,13 @@ final class ReflectViewModel {
     func saveReflection() -> Bool {
         do {
             let saved = try service.saveReflection(
-                wentWell: wentWellDraft,
-                wasDifficult: wasDifficultDraft,
-                tomorrowNote: tomorrowNoteDraft,
+                wentWell: draft.wentWell,
+                wasDifficult: draft.wasDifficult,
+                tomorrowNote: draft.tomorrowNote,
                 on: selectedDay
             )
             selectedReflection = saved
+            draft = ReflectionDraft(from: saved)
             savedConfirmationVisible = true
             reload()
             return true
