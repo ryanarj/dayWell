@@ -99,6 +99,22 @@ final class DaywellPhase4UITests: XCTestCase {
         skipButton.tap()
 
         XCTAssertFalse(app.staticTexts["Gentle morning stretch"].waitForExistence(timeout: 2))
+
+        // DW-FIX-009 Removing a routine asks for confirmation
+        routinesButton.tap()
+        let removeRoutineButton = app.buttons["Remove routine Gentle morning stretch"]
+        XCTAssertTrue(removeRoutineButton.waitForExistence(timeout: 3))
+        removeRoutineButton.tap()
+
+        XCTAssertTrue(
+            app.staticTexts["Remove this routine? You can't undo this."].waitForExistence(timeout: 3)
+        )
+        app.buttons["Keep"].tap()
+        XCTAssertTrue(app.staticTexts["Gentle morning stretch"].exists)
+
+        removeRoutineButton.tap()
+        app.buttons["Confirm remove routine"].tap()
+        XCTAssertFalse(app.staticTexts["Gentle morning stretch"].waitForExistence(timeout: 2))
     }
 
     func testDWHELP001To003HelperRequestsDoneGroupAndShareMessage() throws {

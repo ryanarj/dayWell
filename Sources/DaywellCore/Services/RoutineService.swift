@@ -2,7 +2,8 @@ import Foundation
 
 @MainActor
 public final class RoutineService {
-    public static let skipConfirmationCopy = "Skipped for today. It'll return on its next scheduled day."
+    nonisolated public static let skipConfirmationCopy = "Skipped for today. It'll return on its next scheduled day."
+    nonisolated public static let deleteConfirmationMessage = "Remove this routine? You can't undo this."
 
     private let routineRepository: any RoutineRepositoryProtocol
     private let taskRepository: any TaskRepositoryProtocol

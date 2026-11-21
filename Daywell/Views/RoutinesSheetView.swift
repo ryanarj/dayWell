@@ -10,6 +10,7 @@ struct RoutinesSheetView: View {
     @State private var priority: TaskPriority = .optional
     @State private var effort: Int = 2
     @State private var selectedWeekdays: Set<RoutineWeekday> = RoutineWeekday.everyDay
+    @State private var routinePendingRemoval: RoutineSnapshot?
 
     private var isFormValid: Bool {
         !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !selectedWeekdays.isEmpty
@@ -57,7 +58,7 @@ struct RoutinesSheetView: View {
                                         }
                                         Spacer()
                                         Button(role: .destructive) {
-                                            viewModel.deleteRoutine(id: routine.id)
+                                            routinePendingRemoval = routine
                                         } label: {
                                             Text("Remove")
                                                 .font(.dwCaption)
@@ -93,6 +94,25 @@ struct RoutinesSheetView: View {
                         Label("Add routine", systemImage: "plus")
                     }
                     .accessibilityLabel("Add routine")
+                }
+            }
+            .alert(
+                RoutineService.deleteConfirmationMessage,
+                isPresented: Binding(
+                    get: { routinePendingRemoval != nil },
+                    set: { if !$0 { routinePendingRemoval = nil } }
+                )
+            ) {
+                Button("Remove", role: .destructive) {
+                    if let routine = routinePendingRemoval {
+                        viewModel.deleteRoutine(id: routine.id)
+                    }
+                    routinePendingRemoval = nil
+                }
+                .accessibilityLabel("Confirm remove routine")
+
+                Button("Keep", role: .cancel) {
+                    routinePendingRemoval = nil
                 }
             }
         }
