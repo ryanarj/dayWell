@@ -122,3 +122,67 @@ public enum RefreshPolicy {
         }
     }
 }
+
+public struct TabRefreshTracker: Equatable, Sendable {
+    private var staleTabs: Set<DWAppTab>
+    private var loadedDayByTab: [DWAppTab: LocalDay]
+
+    public init(initiallyStale: Set<DWAppTab> = Set(DWAppTab.allCases)) {
+        self.staleTabs = initiallyStale
+        self.loadedDayByTab = [:]
+    }
+
+    public static func affectedTabs(for mutation: DaywellMutation) -> Set<DWAppTab> {
+        switch mutation {
+        case .task, .routine:
+            return [.today, .tasks, .prepare]
+        case .energy:
+            return [.today, .tasks]
+        case .helper:
+            return [.prepare]
+        case .checklist:
+            return [.today, .prepare]
+        case .reflection:
+            return [.today, .reflect]
+        case .setting(let key):
+            switch key {
+            case .gentleDay, .effortBudgetHint:
+                return [.today, .tasks]
+            case .energyReminder, .notificationPrivacy, .spotlight, .widgetRedaction, .appLock, .onboarding:
+                return [.today]
+            }
+        case .foreground, .dayChanged, .imported, .reset:
+            return Set(DWAppTab.allCases)
+        }
+    }
+
+    public mutating func recordMutation(
+        _ mutation: DaywellMutation,
+        activeTab: DWAppTab? = nil,
+        currentDay: LocalDay? = nil
+    ) {
+        let affected = Self.affectedTabs(for: mutation)
+        staleTabs.formUnion(affected)
+        if let activeTab, let currentDay, affected.contains(activeTab) {
+            staleTabs.remove(activeTab)
+            loadedDayByTab[activeTab] = currentDay
+        }
+    }
+
+    public func needsReload(for tab: DWAppTab, currentDay: LocalDay) -> Bool {
+        staleTabs.contains(tab) || loadedDayByTab[tab] != currentDay
+    }
+
+    @discardableResult
+    public mutating func consumeNeedsReload(for tab: DWAppTab, currentDay: LocalDay) -> Bool {
+        let shouldReload = needsReload(for: tab, currentDay: currentDay)
+        staleTabs.remove(tab)
+        loadedDayByTab[tab] = currentDay
+        return shouldReload
+    }
+
+    public mutating func markLoaded(_ tab: DWAppTab, on day: LocalDay) {
+        staleTabs.remove(tab)
+        loadedDayByTab[tab] = day
+    }
+}

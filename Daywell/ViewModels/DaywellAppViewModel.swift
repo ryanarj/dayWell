@@ -54,6 +54,7 @@ final class DaywellAppViewModel {
     private(set) var routines: [RoutineSnapshot] = []
     private(set) var helperSections: HelperRequestSections = HelperRequestSections()
     private(set) var pendingRoute: DaywellRoute?
+    private var tabRefreshTracker = TabRefreshTracker()
     var errorMessage: String?
 
     init(
@@ -273,12 +274,54 @@ final class DaywellAppViewModel {
                 #endif
             }
 
+            tabRefreshTracker.recordMutation(
+                mutation,
+                activeTab: selectedTab,
+                currentDay: today
+            )
+            if scope.contains(.today) {
+                tabRefreshTracker.markLoaded(.today, on: today)
+            }
+            if scope.contains(.tasks) {
+                tabRefreshTracker.markLoaded(.tasks, on: today)
+            }
+
             errorMessage = nil
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {
             errorMessage = "Something didn't save just now. Please try again."
         }
+    }
+
+    func notifyExternalMutation(_ mutation: DaywellMutation) {
+        let today = currentDay
+        tabRefreshTracker.recordMutation(
+            mutation,
+            activeTab: selectedTab,
+            currentDay: today
+        )
+        if RefreshPolicy.syncsSpotlight(for: mutation),
+           let taskRepo = taskRepository,
+           let checklistRepo = checklistRepository,
+           settingsRepository != nil {
+            if let tasks = try? taskRepo.fetchAll(),
+               let checklists = try? checklistRepo.allChecklists() {
+                try? spotlightService.syncAll(
+                    tasks: tasks,
+                    checklists: checklists,
+                    isEnabled: isSpotlightEnabled
+                )
+            }
+        }
+    }
+
+    func consumeTabNeedsReload(_ tab: DWAppTab) -> Bool {
+        tabRefreshTracker.consumeNeedsReload(for: tab, currentDay: currentDay)
+    }
+
+    func markTabLoaded(_ tab: DWAppTab) {
+        tabRefreshTracker.markLoaded(tab, on: currentDay)
     }
 
     func setEnergy(level: Int, note: String?) {

@@ -114,4 +114,46 @@ struct RefreshPolicyTests {
         #expect(RefreshPolicy.syncsSpotlight(for: .setting(.widgetRedaction)) == false)
         #expect(RefreshPolicy.syncsSpotlight(for: .foreground) == false)
     }
+
+    @Test("DW-PERF-006 TabRefreshTracker reloads only stale tabs or tabs after day rollover")
+    func tabRefreshTrackerReloadsOnlyStaleTabsOrAfterDayRollover() throws {
+        let day1 = try LocalDay(isoString: "2026-11-10")
+        let day2 = try LocalDay(isoString: "2026-11-11")
+
+        var tracker = TabRefreshTracker()
+        // Initially all tabs need reload
+        for tab in DWAppTab.allCases {
+            #expect(tracker.needsReload(for: tab, currentDay: day1) == true)
+            #expect(tracker.consumeNeedsReload(for: tab, currentDay: day1) == true)
+            #expect(tracker.needsReload(for: tab, currentDay: day1) == false)
+        }
+
+        // Switching among clean tabs on the same day requires zero reloads
+        #expect(tracker.consumeNeedsReload(for: .today, currentDay: day1) == false)
+        #expect(tracker.consumeNeedsReload(for: .tasks, currentDay: day1) == false)
+        #expect(tracker.consumeNeedsReload(for: .prepare, currentDay: day1) == false)
+        #expect(tracker.consumeNeedsReload(for: .reflect, currentDay: day1) == false)
+
+        // Energy mutation while on .today marks .tasks stale, keeps .today fresh, leaves .prepare & .reflect clean
+        tracker.recordMutation(.energy, activeTab: .today, currentDay: day1)
+        #expect(tracker.needsReload(for: .today, currentDay: day1) == false)
+        #expect(tracker.needsReload(for: .tasks, currentDay: day1) == true)
+        #expect(tracker.needsReload(for: .prepare, currentDay: day1) == false)
+        #expect(tracker.needsReload(for: .reflect, currentDay: day1) == false)
+        #expect(tracker.consumeNeedsReload(for: .tasks, currentDay: day1) == true)
+        #expect(tracker.consumeNeedsReload(for: .tasks, currentDay: day1) == false)
+
+        // Reflection mutation while on .reflect marks .today stale, leaves .tasks & .prepare clean
+        tracker.recordMutation(.reflection, activeTab: .reflect, currentDay: day1)
+        #expect(tracker.needsReload(for: .reflect, currentDay: day1) == false)
+        #expect(tracker.needsReload(for: .today, currentDay: day1) == true)
+        #expect(tracker.needsReload(for: .tasks, currentDay: day1) == false)
+        #expect(tracker.needsReload(for: .prepare, currentDay: day1) == false)
+        #expect(tracker.consumeNeedsReload(for: .today, currentDay: day1) == true)
+
+        // Day rollover to day2 makes every tab need reload
+        for tab in DWAppTab.allCases {
+            #expect(tracker.needsReload(for: tab, currentDay: day2) == true)
+        }
+    }
 }
