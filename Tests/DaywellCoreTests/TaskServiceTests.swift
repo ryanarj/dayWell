@@ -313,4 +313,77 @@ struct TaskServiceTests {
         try service.setEffortBudgetHintEnabled(false)
         #expect(try service.effortBudgetHint(today: today) == nil)
     }
+
+    @Test("DW-PERF-001 TaskRepository targeted queries return tasks for day, earlier incomplete tasks, and matching IDs")
+    @MainActor
+    func taskRepositoryTargetedQueries() throws {
+        let container = try DaywellStore.make(inMemory: true)
+        let repo = SwiftDataTaskRepository(context: container.mainContext)
+        let today = try LocalDay(isoString: "2026-11-10")
+        let yesterday = today.adding(days: -1)
+        let twoDaysAgo = today.adding(days: -2)
+        let tomorrow = today.adding(days: 1)
+        let now = Date()
+
+        let earlierIncomplete = try repo.create(
+            title: "Earlier incomplete",
+            notes: nil,
+            priority: .essential,
+            effort: 2,
+            scheduledDay: yesterday,
+            now: now
+        )
+        let earlierDone = try repo.create(
+            title: "Earlier done",
+            notes: nil,
+            priority: .optional,
+            effort: 1,
+            scheduledDay: twoDaysAgo,
+            now: now.addingTimeInterval(1)
+        )
+        _ = try repo.setCompleted(id: earlierDone.id, isCompleted: true, completedAt: now, updatedAt: now)
+
+        let todayTask1 = try repo.create(
+            title: "Today 1",
+            notes: nil,
+            priority: .essential,
+            effort: 2,
+            scheduledDay: today,
+            now: now.addingTimeInterval(2)
+        )
+        let todayTask2 = try repo.create(
+            title: "Today 2",
+            notes: nil,
+            priority: .canWait,
+            effort: 1,
+            scheduledDay: today,
+            now: now.addingTimeInterval(3)
+        )
+        let tomorrowTask = try repo.create(
+            title: "Tomorrow",
+            notes: nil,
+            priority: .optional,
+            effort: 2,
+            scheduledDay: tomorrow,
+            now: now.addingTimeInterval(4)
+        )
+        let somedayTask = try repo.create(
+            title: "Someday",
+            notes: nil,
+            priority: .optional,
+            effort: 2,
+            scheduledDay: nil,
+            now: now.addingTimeInterval(5)
+        )
+
+        let scheduledToday = try repo.fetch(scheduledOn: today)
+        #expect(scheduledToday.map(\.id) == [todayTask1.id, todayTask2.id])
+
+        let earlierUnfinished = try repo.fetchIncomplete(scheduledBefore: today)
+        #expect(earlierUnfinished.map(\.id) == [earlierIncomplete.id])
+
+        let byIDs = try repo.fetch(ids: [todayTask1.id, somedayTask.id, tomorrowTask.id])
+        #expect(Set(byIDs.map(\.id)) == Set([todayTask1.id, somedayTask.id, tomorrowTask.id]))
+        #expect(try repo.fetch(ids: []).isEmpty)
+    }
 }

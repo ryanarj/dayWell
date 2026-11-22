@@ -48,6 +48,9 @@ public struct TaskItemSnapshot: Equatable, Sendable, Identifiable, Codable {
 public protocol TaskRepositoryProtocol {
     func fetchAll() throws -> [TaskItemSnapshot]
     func fetch(id: UUID) throws -> TaskItemSnapshot?
+    func fetch(scheduledOn day: LocalDay) throws -> [TaskItemSnapshot]
+    func fetchIncomplete(scheduledBefore day: LocalDay) throws -> [TaskItemSnapshot]
+    func fetch(ids: Set<UUID>) throws -> [TaskItemSnapshot]
     func create(
         title: String,
         notes: String?,
@@ -88,6 +91,22 @@ public protocol TaskRepositoryProtocol {
 }
 
 extension TaskRepositoryProtocol {
+    public func fetch(scheduledOn day: LocalDay) throws -> [TaskItemSnapshot] {
+        try fetchAll().filter { $0.scheduledDay == day }
+    }
+
+    public func fetchIncomplete(scheduledBefore day: LocalDay) throws -> [TaskItemSnapshot] {
+        try fetchAll().filter { task in
+            guard !task.isCompleted, let scheduledDay = task.scheduledDay else { return false }
+            return scheduledDay < day
+        }
+    }
+
+    public func fetch(ids: Set<UUID>) throws -> [TaskItemSnapshot] {
+        guard !ids.isEmpty else { return [] }
+        return try fetchAll().filter { ids.contains($0.id) }
+    }
+
     public func create(
         title: String,
         notes: String?,
@@ -148,6 +167,40 @@ public final class SwiftDataTaskRepository: TaskRepositoryProtocol {
     public func fetch(id: UUID) throws -> TaskItemSnapshot? {
         guard let entity = try fetchEntity(id: id) else { return nil }
         return snapshot(from: entity)
+    }
+
+    public func fetch(scheduledOn day: LocalDay) throws -> [TaskItemSnapshot] {
+        let rawDay: String? = day.rawValue
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { $0.scheduledDay == rawDay },
+            sortBy: [SortDescriptor(\.createdAt, order: .forward)]
+        )
+        return try context.fetch(descriptor).map(snapshot(from:))
+    }
+
+    public func fetchIncomplete(scheduledBefore day: LocalDay) throws -> [TaskItemSnapshot] {
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { !$0.isCompleted && $0.scheduledDay != nil },
+            sortBy: [SortDescriptor(\.createdAt, order: .forward)]
+        )
+        return try context.fetch(descriptor)
+            .filter { entity in
+                guard let scheduledDay = entity.scheduledLocalDay else { return false }
+                return scheduledDay < day
+            }
+            .map(snapshot(from:))
+    }
+
+    public func fetch(ids: Set<UUID>) throws -> [TaskItemSnapshot] {
+        guard !ids.isEmpty else { return [] }
+        var results: [TaskItemSnapshot] = []
+        results.reserveCapacity(ids.count)
+        for id in ids {
+            if let entity = try fetchEntity(id: id) {
+                results.append(snapshot(from: entity))
+            }
+        }
+        return results.sorted { $0.createdAt < $1.createdAt }
     }
 
     public func create(
@@ -223,10 +276,12 @@ public final class SwiftDataTaskRepository: TaskRepositoryProtocol {
     ) throws -> Int {
         guard !ids.isEmpty else { return 0 }
         let idSet = Set(ids)
-        let descriptor = FetchDescriptor<TaskItem>()
-        let all = try context.fetch(descriptor)
+        let descriptor = FetchDescriptor<TaskItem>(
+            predicate: #Predicate<TaskItem> { !$0.isCompleted }
+        )
+        let incomplete = try context.fetch(descriptor)
         var movedCount = 0
-        for entity in all where idSet.contains(entity.id) && !entity.isCompleted {
+        for entity in incomplete where idSet.contains(entity.id) {
             entity.scheduledLocalDay = day
             entity.updatedAt = updatedAt
             movedCount += 1
