@@ -5,6 +5,111 @@ import Testing
 
 @Suite("DW-TODAY-001..007 Today service")
 struct TodayServiceTests {
+    @MainActor
+    private final class SpyTaskRepository: TaskRepositoryProtocol {
+        private let wrapped: SwiftDataTaskRepository
+        var fetchAllCount = 0
+        var fetchScheduledOnCount = 0
+        var fetchIncompleteBeforeCount = 0
+
+        init(wrapped: SwiftDataTaskRepository) {
+            self.wrapped = wrapped
+        }
+
+        func fetchAll() throws -> [TaskItemSnapshot] {
+            fetchAllCount += 1
+            return try wrapped.fetchAll()
+        }
+
+        func fetch(id: UUID) throws -> TaskItemSnapshot? {
+            try wrapped.fetch(id: id)
+        }
+
+        func fetch(scheduledOn day: LocalDay) throws -> [TaskItemSnapshot] {
+            fetchScheduledOnCount += 1
+            return try wrapped.fetch(scheduledOn: day)
+        }
+
+        func fetchIncomplete(scheduledBefore day: LocalDay) throws -> [TaskItemSnapshot] {
+            fetchIncompleteBeforeCount += 1
+            return try wrapped.fetchIncomplete(scheduledBefore: day)
+        }
+
+        func fetch(ids: Set<UUID>) throws -> [TaskItemSnapshot] {
+            try wrapped.fetch(ids: ids)
+        }
+
+        func create(
+            title: String,
+            notes: String?,
+            priority: TaskPriority,
+            effort: Int,
+            scheduledDay: LocalDay?,
+            reminderAt: Date?,
+            routineID: UUID?,
+            now: Date
+        ) throws -> TaskItemSnapshot {
+            try wrapped.create(
+                title: title,
+                notes: notes,
+                priority: priority,
+                effort: effort,
+                scheduledDay: scheduledDay,
+                reminderAt: reminderAt,
+                routineID: routineID,
+                now: now
+            )
+        }
+
+        func update(
+            id: UUID,
+            title: String,
+            notes: String?,
+            priority: TaskPriority,
+            effort: Int,
+            scheduledDay: LocalDay?,
+            reminderAt: Date?,
+            updatedAt: Date
+        ) throws -> TaskItemSnapshot {
+            try wrapped.update(
+                id: id,
+                title: title,
+                notes: notes,
+                priority: priority,
+                effort: effort,
+                scheduledDay: scheduledDay,
+                reminderAt: reminderAt,
+                updatedAt: updatedAt
+            )
+        }
+
+        func reschedule(id: UUID, to day: LocalDay?, updatedAt: Date) throws -> TaskItemSnapshot {
+            try wrapped.reschedule(id: id, to: day, updatedAt: updatedAt)
+        }
+
+        func rescheduleMany(ids: [UUID], to day: LocalDay, updatedAt: Date) throws -> Int {
+            try wrapped.rescheduleMany(ids: ids, to: day, updatedAt: updatedAt)
+        }
+
+        func setCompleted(
+            id: UUID,
+            isCompleted: Bool,
+            completedAt: Date?,
+            updatedAt: Date
+        ) throws -> TaskItemSnapshot {
+            try wrapped.setCompleted(
+                id: id,
+                isCompleted: isCompleted,
+                completedAt: completedAt,
+                updatedAt: updatedAt
+            )
+        }
+
+        func delete(id: UUID) throws {
+            try wrapped.delete(id: id)
+        }
+    }
+
     @Test("DW-TODAY-001 Greeting matches local time boundaries (05:00, 11:59, 12:00, 16:59, 17:00, 04:59) and subtext")
     func greetingBoundaries() throws {
         var calendar = Calendar(identifier: .gregorian)
@@ -279,5 +384,58 @@ struct TodayServiceTests {
         #expect(foregroundSnap.greeting.title == "Good afternoon.")
         #expect(foregroundSnap.progress.completedCount == 1)
         #expect(foregroundSnap.completedToday.first?.id == created.id)
+    }
+
+    @Test("DW-PERF-002 TodayService, RoutineService, and TaskService effortBudgetHint make zero fetchAll calls")
+    @MainActor
+    func hotPathsAvoidFullTableFetchAll() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let monday = try LocalDay(isoString: "2026-11-09")
+        let sunday = monday.adding(days: -1)
+
+        let container = try DaywellStore.make(inMemory: true)
+        let context = container.mainContext
+        let spyTaskRepo = SpyTaskRepository(wrapped: SwiftDataTaskRepository(context: context))
+        let energyRepo = SwiftDataEnergyRepository(context: context)
+        let settingsRepo = SwiftDataSettingsRepository(context: context)
+        let routineRepo = SwiftDataRoutineRepository(context: context)
+
+        let taskService = TaskService(
+            taskRepository: spyTaskRepo,
+            energyRepository: energyRepo,
+            settingsRepository: settingsRepo,
+            calendar: calendar
+        )
+        let todayService = TodayService(
+            energyRepository: energyRepo,
+            taskRepository: spyTaskRepo,
+            settingsRepository: settingsRepo,
+            calendar: calendar
+        )
+        let routineService = RoutineService(
+            routineRepository: routineRepo,
+            taskRepository: spyTaskRepo,
+            calendar: calendar
+        )
+
+        _ = try energyRepo.upsert(day: monday, level: 3, note: nil, updatedAt: Date())
+        _ = try taskService.createTask(title: "Earlier task", effort: 2, scheduledDay: sunday)
+        _ = try taskService.createTask(title: "Today task", effort: 3, scheduledDay: monday)
+        _ = try routineService.createRoutine(title: "Daily walk", weekdays: [.monday])
+
+        spyTaskRepo.fetchAllCount = 0
+
+        _ = try routineService.ensureInstances(for: monday)
+        let snapshot = try todayService.snapshot(on: monday)
+        #expect(snapshot.bringForwardBanner?.count == 1)
+        let moved = try todayService.bringUnfinishedTasksForward(to: monday)
+        #expect(moved == 1)
+        let hint = try taskService.effortBudgetHint(today: monday)
+        #expect(hint?.plannedEffort == 7)
+
+        #expect(spyTaskRepo.fetchAllCount == 0)
+        #expect(spyTaskRepo.fetchScheduledOnCount > 0)
+        #expect(spyTaskRepo.fetchIncompleteBeforeCount > 0)
     }
 }

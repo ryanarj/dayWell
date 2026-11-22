@@ -89,7 +89,7 @@ public final class RoutineService {
         }
         guard !activeRoutines.isEmpty else { return [] }
 
-        let existingOnDay = try taskRepository.fetchAll().filter { $0.scheduledDay == targetDay }
+        let existingOnDay = try taskRepository.fetch(scheduledOn: targetDay)
         let existingRoutineIDs = Set(existingOnDay.compactMap(\.routineID))
 
         var createdInstances: [TaskItemSnapshot] = []

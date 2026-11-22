@@ -99,6 +99,21 @@ public struct EffortBudgetHint: Equatable, Sendable {
         self.isOverBudget = isOverBudget
         self.message = message
     }
+
+    public static func compute(plannedEffort: Int, energyLevel: Int) -> EffortBudgetHint? {
+        guard plannedEffort > 0 else { return nil }
+        let availableRoom = energyLevel * 3
+        let isOver = plannedEffort > availableRoom
+        let message = isOver
+            ? "This looks like a full day — it's okay to move something."
+            : "Your plans fit comfortably within today's room."
+        return EffortBudgetHint(
+            plannedEffort: plannedEffort,
+            availableRoom: availableRoom,
+            isOverBudget: isOver,
+            message: message
+        )
+    }
 }
 
 @MainActor
@@ -265,24 +280,14 @@ public final class TaskService {
             return nil
         }
 
-        let all = try taskRepository.fetchAll()
-        let todayIncompleteEffort = all
-            .filter { !$0.isCompleted && $0.scheduledDay == anchor }
+        let scheduledToday = try taskRepository.fetch(scheduledOn: anchor)
+        let todayIncompleteEffort = scheduledToday
+            .filter { !$0.isCompleted }
             .reduce(0) { $0 + $1.effort }
 
-        guard todayIncompleteEffort > 0 else { return nil }
-
-        let availableRoom = energyEntry.level * 3
-        let isOver = todayIncompleteEffort > availableRoom
-        let message = isOver
-            ? "This looks like a full day — it's okay to move something."
-            : "Your plans fit comfortably within today's room."
-
-        return EffortBudgetHint(
+        return EffortBudgetHint.compute(
             plannedEffort: todayIncompleteEffort,
-            availableRoom: availableRoom,
-            isOverBudget: isOver,
-            message: message
+            energyLevel: energyEntry.level
         )
     }
 
