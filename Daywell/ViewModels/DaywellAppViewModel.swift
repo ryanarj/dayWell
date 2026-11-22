@@ -206,35 +206,53 @@ final class DaywellAppViewModel {
     }
 
     func refresh() {
+        apply(.dayChanged)
+    }
+
+    func apply(_ mutation: DaywellMutation) {
+        let scope = RefreshPolicy.scope(for: mutation)
         do {
             let today = currentDay
-            _ = try routineService.ensureInstances(for: today)
-            todaySnapshot = try todayService.snapshot(on: today)
-            taskSections = try taskService.taskScreenSections(today: today)
-            let startDay = today.adding(days: -13, calendar: calendar)
-            energyHistory = try energyService.history(from: startDay, to: today)
-            isEffortBudgetHintEnabled = try taskService.isEffortBudgetHintEnabled()
-            reminderSettings = try reminderService.reminderSettings()
-            routines = try routineService.allRoutines()
-            helperSections = try helperService.requestSections()
-
-            if let settingsRepo = settingsRepository {
-                let settings = try settingsRepo.settings()
-                isSpotlightEnabled = settings.spotlightEnabled
-                isWidgetRedactionEnabled = settings.widgetRedaction
-                isAppLockEnabled = settings.appLockEnabled
-                appLockManager.isAppLockEnabled = settings.appLockEnabled
-                if !hasPerformedLaunchLockCheck {
-                    hasPerformedLaunchLockCheck = true
-                    appLockManager.lockOnLaunchIfNeeded()
+            if scope.contains(.today) || scope.contains(.tasks) || scope.contains(.routines) {
+                _ = try routineService.ensureInstances(for: today)
+            }
+            if scope.contains(.today) {
+                todaySnapshot = try todayService.snapshot(on: today)
+            }
+            if scope.contains(.tasks) {
+                taskSections = try taskService.taskScreenSections(today: today)
+            }
+            if scope.contains(.energyHistory) {
+                let startDay = today.adding(days: -13, calendar: calendar)
+                energyHistory = try energyService.history(from: startDay, to: today)
+            }
+            if scope.contains(.routines) {
+                routines = try routineService.allRoutines()
+            }
+            if scope.contains(.helpers) {
+                helperSections = try helperService.requestSections()
+            }
+            if scope.contains(.settings) {
+                isEffortBudgetHintEnabled = try taskService.isEffortBudgetHintEnabled()
+                reminderSettings = try reminderService.reminderSettings()
+                if let settingsRepo = settingsRepository {
+                    let settings = try settingsRepo.settings()
+                    isSpotlightEnabled = settings.spotlightEnabled
+                    isWidgetRedactionEnabled = settings.widgetRedaction
+                    isAppLockEnabled = settings.appLockEnabled
+                    appLockManager.isAppLockEnabled = settings.appLockEnabled
+                    if !hasPerformedLaunchLockCheck {
+                        hasPerformedLaunchLockCheck = true
+                        appLockManager.lockOnLaunchIfNeeded()
+                    }
+                    onboardingCompleted = settings.onboardingCompleted
                 }
-                onboardingCompleted = settings.onboardingCompleted
+            }
 
-                if let taskRepo = taskRepository, let checklistRepo = checklistRepository {
-                    let tasks = try taskRepo.fetchAll()
-                    let checklists = try checklistRepo.allChecklists()
-                    try? spotlightService.syncAll(tasks: tasks, checklists: checklists, isEnabled: isSpotlightEnabled)
-                }
+            if let taskRepo = taskRepository, let checklistRepo = checklistRepository, settingsRepository != nil {
+                let tasks = try taskRepo.fetchAll()
+                let checklists = try checklistRepo.allChecklists()
+                try? spotlightService.syncAll(tasks: tasks, checklists: checklists, isEnabled: isSpotlightEnabled)
             }
 
             #if canImport(WidgetKit)
@@ -252,7 +270,7 @@ final class DaywellAppViewModel {
     func setEnergy(level: Int, note: String?) {
         do {
             _ = try energyService.setEnergy(level: level, note: note, on: currentDay)
-            refresh()
+            apply(.energy)
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {
@@ -263,7 +281,7 @@ final class DaywellAppViewModel {
     func quickAddTask(title: String, priority: TaskPriority) -> Bool {
         do {
             _ = try todayService.quickAddTask(title: title, priority: priority, on: currentDay)
-            refresh()
+            apply(.task)
             return true
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -304,7 +322,7 @@ final class DaywellAppViewModel {
                     reminderAt: reminderAt
                 )
             }
-            refresh()
+            apply(.task)
             return true
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -318,7 +336,7 @@ final class DaywellAppViewModel {
     func toggleTaskCompleted(id: UUID, isCompleted: Bool) {
         do {
             _ = try taskService.setCompleted(id: id, isCompleted: !isCompleted)
-            refresh()
+            apply(.task)
         } catch {
             errorMessage = "We couldn't update that task right now."
         }
@@ -327,7 +345,7 @@ final class DaywellAppViewModel {
     func moveTaskToTomorrow(id: UUID) {
         do {
             _ = try taskService.moveToTomorrow(id: id, today: currentDay)
-            refresh()
+            apply(.task)
         } catch {
             errorMessage = "We couldn't move that task right now."
         }
@@ -336,7 +354,7 @@ final class DaywellAppViewModel {
     func rescheduleTask(id: UUID, to day: LocalDay?) {
         do {
             _ = try taskService.reschedule(id: id, to: day)
-            refresh()
+            apply(.task)
         } catch {
             errorMessage = "We couldn't reschedule that task right now."
         }
@@ -345,7 +363,7 @@ final class DaywellAppViewModel {
     func deleteTask(id: UUID) {
         do {
             try taskService.deleteTask(id: id)
-            refresh()
+            apply(.task)
         } catch {
             errorMessage = "We couldn't remove that task right now."
         }
@@ -354,7 +372,7 @@ final class DaywellAppViewModel {
     func bringUnfinishedTasksForward() {
         do {
             _ = try todayService.bringUnfinishedTasksForward(to: currentDay)
-            refresh()
+            apply(.task)
         } catch {
             errorMessage = "We couldn't move those tasks right now."
         }
@@ -363,7 +381,7 @@ final class DaywellAppViewModel {
     func dismissBringForward() {
         do {
             try todayService.dismissBringForward(on: currentDay)
-            refresh()
+            apply(.setting(.gentleDay))
         } catch {
             errorMessage = "We couldn't dismiss that suggestion right now."
         }
@@ -372,7 +390,7 @@ final class DaywellAppViewModel {
     func setGentleDay(_ enabled: Bool) {
         do {
             try todayService.setGentleDay(enabled, on: currentDay)
-            refresh()
+            apply(.setting(.gentleDay))
         } catch {
             errorMessage = "We couldn't update Gentle Day right now."
         }
@@ -381,7 +399,7 @@ final class DaywellAppViewModel {
     func setEffortBudgetHintEnabled(_ enabled: Bool) {
         do {
             try taskService.setEffortBudgetHintEnabled(enabled)
-            refresh()
+            apply(.setting(.effortBudgetHint))
         } catch {
             errorMessage = "We couldn't update your setting right now."
         }
@@ -392,7 +410,7 @@ final class DaywellAppViewModel {
     func setEnergyReminder(enabled: Bool, time: Date) {
         do {
             try reminderService.setEnergyReminder(enabled: enabled, time: time)
-            refresh()
+            apply(.setting(.energyReminder))
         } catch {
             errorMessage = "We couldn't update your reminder right now."
         }
@@ -401,7 +419,7 @@ final class DaywellAppViewModel {
     func setShowDetailsInNotifications(_ showDetails: Bool) {
         do {
             try reminderService.setShowDetailsInNotifications(showDetails)
-            refresh()
+            apply(.setting(.notificationPrivacy))
         } catch {
             errorMessage = "We couldn't update notification privacy right now."
         }
@@ -422,7 +440,7 @@ final class DaywellAppViewModel {
                 effort: effort,
                 weekdays: weekdays
             )
-            refresh()
+            apply(.routine)
             return true
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -436,7 +454,7 @@ final class DaywellAppViewModel {
     func deleteRoutine(id: UUID) {
         do {
             try routineService.deleteRoutine(id: id)
-            refresh()
+            apply(.routine)
         } catch {
             errorMessage = "We couldn't remove that routine right now."
         }
@@ -445,7 +463,7 @@ final class DaywellAppViewModel {
     func skipRoutineInstance(taskID: UUID) {
         do {
             try routineService.skipInstance(taskID: taskID, on: currentDay)
-            refresh()
+            apply(.routine)
         } catch {
             errorMessage = "We couldn't skip that routine right now."
         }
@@ -458,7 +476,7 @@ final class DaywellAppViewModel {
             if let settingsRepo = settingsRepository {
                 try settingsRepo.update { $0.spotlightEnabled = enabled }
             }
-            refresh()
+            apply(.setting(.spotlight))
         } catch {
             errorMessage = "We couldn't update Spotlight search right now."
         }
@@ -469,7 +487,7 @@ final class DaywellAppViewModel {
             if let settingsRepo = settingsRepository {
                 try settingsRepo.update { $0.widgetRedaction = enabled }
             }
-            refresh()
+            apply(.setting(.widgetRedaction))
         } catch {
             errorMessage = "We couldn't update widget privacy right now."
         }
@@ -507,7 +525,7 @@ final class DaywellAppViewModel {
 
     func refreshOnForeground() {
         consumeRouteBridgeIfNeeded()
-        refresh()
+        apply(.foreground)
     }
 
     func clearPendingRoute() {
@@ -549,7 +567,7 @@ final class DaywellAppViewModel {
                     details: details
                 )
             }
-            refresh()
+            apply(.helper)
             return true
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -563,7 +581,7 @@ final class DaywellAppViewModel {
     func toggleHelperRequestDone(id: UUID, isDone: Bool) {
         do {
             _ = try helperService.setDone(id: id, isDone: !isDone)
-            refresh()
+            apply(.helper)
         } catch {
             errorMessage = "We couldn't update that request right now."
         }
@@ -572,7 +590,7 @@ final class DaywellAppViewModel {
     func deleteHelperRequest(id: UUID) {
         do {
             try helperService.deleteRequest(id: id)
-            refresh()
+            apply(.helper)
         } catch {
             errorMessage = "We couldn't remove that request right now."
         }
@@ -591,7 +609,7 @@ final class DaywellAppViewModel {
             effort: 2,
             scheduledDay: yesterday
         )
-        refresh()
+        apply(.task)
     }
 
     // MARK: - Phase 6: Privacy, Backup, App Lock, Onboarding
@@ -634,7 +652,7 @@ final class DaywellAppViewModel {
             throw DaywellBackupError.invalidFormat
         }
         try backupService.importEncrypted(data: data, password: password, mode: mode)
-        refresh()
+        apply(.imported)
     }
 
     func importEncryptedBackupAsync(data: Data, password: String, mode: ImportMode) async throws {
@@ -642,12 +660,12 @@ final class DaywellAppViewModel {
             throw DaywellBackupError.invalidFormat
         }
         try await backupService.importEncryptedAsync(data: data, password: password, mode: mode)
-        refresh()
+        apply(.imported)
     }
 
     func resetAllData() throws {
         try dataResetService?.resetAllData()
-        refresh()
+        apply(.reset)
     }
 
     func authenticateAppLock() async -> Bool {
