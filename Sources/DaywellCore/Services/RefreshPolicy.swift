@@ -83,4 +83,20 @@ public enum RefreshPolicy {
             return .all
         }
     }
+
+    public static func ensuresRoutineInstances(
+        for mutation: DaywellMutation,
+        lastEnsuredDay: LocalDay?,
+        currentDay: LocalDay
+    ) -> Bool {
+        if lastEnsuredDay != currentDay {
+            return true
+        }
+        switch mutation {
+        case .routine, .dayChanged, .imported, .reset:
+            return true
+        case .task, .energy, .helper, .setting, .checklist, .reflection, .foreground:
+            return false
+        }
+    }
 }

@@ -34,6 +34,7 @@ final class DaywellAppViewModel {
     private let calendar: Calendar
     private let now: () -> Date
     private var hasPerformedLaunchLockCheck = false
+    private var lastEnsuredRoutineDay: LocalDay?
 
     let appLockManager: AppLockManager
     var selectedTab: DWAppTab = .today
@@ -213,8 +214,16 @@ final class DaywellAppViewModel {
         let scope = RefreshPolicy.scope(for: mutation)
         do {
             let today = currentDay
-            if scope.contains(.today) || scope.contains(.tasks) || scope.contains(.routines) {
+            if mutation == .reset {
+                lastEnsuredRoutineDay = nil
+            }
+            if RefreshPolicy.ensuresRoutineInstances(
+                for: mutation,
+                lastEnsuredDay: lastEnsuredRoutineDay,
+                currentDay: today
+            ) {
                 _ = try routineService.ensureInstances(for: today)
+                lastEnsuredRoutineDay = today
             }
             if scope.contains(.today) {
                 todaySnapshot = try todayService.snapshot(on: today)

@@ -27,4 +27,54 @@ struct RefreshPolicyTests {
         #expect(RefreshPolicy.scope(for: .imported) == .all)
         #expect(RefreshPolicy.scope(for: .reset) == .all)
     }
+
+    @Test("DW-PERF-004 Routine instances are ensured once per day and on routine mutations")
+    func routineInstancesEnsuredOncePerDayAndOnRoutineChanges() throws {
+        let day1 = try LocalDay(isoString: "2026-11-10")
+        let day2 = try LocalDay(isoString: "2026-11-11")
+
+        // First load of day1 (lastEnsuredDay == nil) -> true even for .task or .foreground
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .task, lastEnsuredDay: nil, currentDay: day1) == true
+        )
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .foreground, lastEnsuredDay: nil, currentDay: day1) == true
+        )
+
+        // Subsequent mutations on the same day (lastEnsuredDay == day1) -> false for non-routine mutations
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .task, lastEnsuredDay: day1, currentDay: day1) == false
+        )
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .energy, lastEnsuredDay: day1, currentDay: day1) == false
+        )
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .helper, lastEnsuredDay: day1, currentDay: day1) == false
+        )
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .setting(.gentleDay), lastEnsuredDay: day1, currentDay: day1) == false
+        )
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .foreground, lastEnsuredDay: day1, currentDay: day1) == false
+        )
+
+        // Routine mutation, import, reset, or dayChanged on the same day -> true
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .routine, lastEnsuredDay: day1, currentDay: day1) == true
+        )
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .imported, lastEnsuredDay: day1, currentDay: day1) == true
+        )
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .reset, lastEnsuredDay: day1, currentDay: day1) == true
+        )
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .dayChanged, lastEnsuredDay: day1, currentDay: day1) == true
+        )
+
+        // Rollover to day2 -> true
+        #expect(
+            RefreshPolicy.ensuresRoutineInstances(for: .foreground, lastEnsuredDay: day1, currentDay: day2) == true
+        )
+    }
 }
