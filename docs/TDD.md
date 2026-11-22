@@ -178,6 +178,7 @@ A calendar date in the user's current time zone, stored as `YYYY-MM-DD`.
 
 - Four tabs: **Today · Tasks · Prepare · Reflect**. Settings is reached from a toolbar button on Today.
 - Views read from view models; lists use `@Query` only inside small, focused leaf views where that is clearly simpler. (Exception to rule 2, must be documented in the view.)
+- View-model refreshes are scoped by `RefreshPolicy` (`DaywellMutation` → `RefreshScope`), routine materialization is gated once per local day (or on routine mutations), and tab switches reload only stale tabs via `TabRefreshTracker`.
 - Every interactive element has an accessibility label, and long-press/swipe actions also have `accessibilityActions`.
 - All user-facing strings go in `Localizable.xcstrings`.
 
@@ -186,7 +187,7 @@ A calendar date in the user's current time zone, stored as `YYYY-MM-DD`.
 - **Widgets** read through `DaywellCore` services using a read-only container on the shared store. Interactive buttons run App Intents (`CompleteTaskIntent`).
 - **Control widget** (`DaywellEnergyControl`) runs `OpenEnergyCheckInIntent` to open Daywell directly to the energy check-in sheet without mutating energy on its own.
 - **App Intents:** `AddTaskIntent`, `SetEnergyIntent`, `TodaySummaryIntent`, exposed through `AppShortcutsProvider`, plus `OpenEnergyCheckInIntent`.
-- After writes, the app calls `WidgetCenter.shared.reloadAllTimelines()`.
+- After writes that affect widget-visible state (`RefreshPolicy.reloadsWidgets(for:)`), the app calls `WidgetCenter.shared.reloadAllTimelines()`. Spotlight re-indexing is similarly gated via `RefreshPolicy.syncsSpotlight(for:)`.
 
 ## 8. Testing strategy
 

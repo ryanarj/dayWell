@@ -26,7 +26,7 @@ struct ReflectView: View {
         .background(Color.dwCanvas.ignoresSafeArea())
         .navigationTitle(DWAppTab.reflect.title)
         .onAppear {
-            viewModel.reload()
+            viewModel.reloadIfNeeded()
         }
     }
 

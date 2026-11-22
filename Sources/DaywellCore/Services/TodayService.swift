@@ -166,8 +166,7 @@ public final class TodayService {
         }
 
         // Tasks for today & earlier
-        let allTasks = try taskRepository.fetchAll()
-        let scheduledToday = allTasks.filter { $0.scheduledDay == today }
+        let scheduledToday = try taskRepository.fetch(scheduledOn: today)
         let completedToday = scheduledToday
             .filter(\.isCompleted)
             .sorted { ($0.completedAt ?? $0.updatedAt) > ($1.completedAt ?? $1.updatedAt) }
@@ -198,10 +197,7 @@ public final class TodayService {
         )
 
         // Bring forward banner
-        let earlierUnfinished = allTasks.filter { task in
-            guard !task.isCompleted, let day = task.scheduledDay else { return false }
-            return day < today
-        }
+        let earlierUnfinished = try taskRepository.fetchIncomplete(scheduledBefore: today)
         let isDismissedToday = settings.bringForwardDismissedFor == today
         let bringForwardBanner: BringForwardBannerState? =
             (!earlierUnfinished.isEmpty && !isDismissedToday)
@@ -212,21 +208,10 @@ public final class TodayService {
         let effortBudgetHint: EffortBudgetHint?
         if settings.effortBudgetHintEnabled, let energyEntry {
             let plannedEffort = visibleIncomplete.reduce(0) { $0 + $1.effort }
-            if plannedEffort > 0 {
-                let availableRoom = energyEntry.level * 3
-                let isOver = plannedEffort > availableRoom
-                let message = isOver
-                    ? "This looks like a full day — it's okay to move something."
-                    : "Your plans fit comfortably within today's room."
-                effortBudgetHint = EffortBudgetHint(
-                    plannedEffort: plannedEffort,
-                    availableRoom: availableRoom,
-                    isOverBudget: isOver,
-                    message: message
-                )
-            } else {
-                effortBudgetHint = nil
-            }
+            effortBudgetHint = EffortBudgetHint.compute(
+                plannedEffort: plannedEffort,
+                energyLevel: energyEntry.level
+            )
         } else {
             effortBudgetHint = nil
         }
@@ -268,13 +253,8 @@ public final class TodayService {
     public func bringUnfinishedTasksForward(to explicitDay: LocalDay? = nil) throws -> Int {
         let currentInstant = now()
         let today = explicitDay ?? LocalDay.today(calendar: calendar, now: currentInstant)
-        let allTasks = try taskRepository.fetchAll()
-        let earlierUnfinishedIDs = allTasks.compactMap { task -> UUID? in
-            guard !task.isCompleted, let day = task.scheduledDay, day < today else {
-                return nil
-            }
-            return task.id
-        }
+        let earlierUnfinished = try taskRepository.fetchIncomplete(scheduledBefore: today)
+        let earlierUnfinishedIDs = earlierUnfinished.map(\.id)
         return try taskRepository.rescheduleMany(
             ids: earlierUnfinishedIDs,
             to: today,

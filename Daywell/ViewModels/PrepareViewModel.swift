@@ -8,6 +8,8 @@ final class PrepareViewModel {
     private let service: ChecklistService
     private let calendar: Calendar
     private let now: () -> Date
+    private var lastLoadedDay: LocalDay?
+    var onMutation: (() -> Void)?
 
     var checklists: [ChecklistSnapshot] = []
     var todayChecklists: [ChecklistSnapshot] = []
@@ -28,17 +30,30 @@ final class PrepareViewModel {
         LocalDay.today(calendar: calendar, now: now())
     }
 
+    func reloadIfNeeded() {
+        if lastLoadedDay != today {
+            reload()
+        }
+    }
+
     func reload() {
         do {
+            let currentToday = today
             checklists = try service.allChecklists()
-            todayChecklists = try service.checklistsForDay(today)
+            todayChecklists = try service.checklistsForDay(currentToday)
             availableTasks = try service.availableTasksForLinking()
+            lastLoadedDay = currentToday
             errorMessage = nil
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {
             errorMessage = "We couldn't load your checklists right now."
         }
+    }
+
+    private func reloadAfterMutation() {
+        reload()
+        onMutation?()
     }
 
     func checklist(id: UUID) -> ChecklistSnapshot? {
@@ -48,7 +63,7 @@ final class PrepareViewModel {
     func addStarterTemplate(_ template: ChecklistTemplateKind) {
         do {
             _ = try service.addStarterTemplate(template)
-            reload()
+            reloadAfterMutation()
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {
@@ -59,7 +74,7 @@ final class PrepareViewModel {
     func createChecklist(title: String, summary: String?) -> Bool {
         do {
             _ = try service.createChecklist(title: title, summary: summary)
-            reload()
+            reloadAfterMutation()
             return true
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -73,7 +88,7 @@ final class PrepareViewModel {
     func renameChecklist(id: UUID, title: String, summary: String?) -> Bool {
         do {
             _ = try service.renameChecklist(id: id, title: title, summary: summary)
-            reload()
+            reloadAfterMutation()
             return true
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -87,7 +102,7 @@ final class PrepareViewModel {
     func deleteChecklist(id: UUID) {
         do {
             try service.deleteChecklist(id: id)
-            reload()
+            reloadAfterMutation()
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {
@@ -98,7 +113,7 @@ final class PrepareViewModel {
     func addItem(to checklistID: UUID, title: String) -> Bool {
         do {
             _ = try service.addItem(to: checklistID, title: title)
-            reload()
+            reloadAfterMutation()
             return true
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -112,7 +127,7 @@ final class PrepareViewModel {
     func updateItem(id: UUID, title: String) -> Bool {
         do {
             _ = try service.updateItem(id: id, title: title)
-            reload()
+            reloadAfterMutation()
             return true
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -136,7 +151,7 @@ final class PrepareViewModel {
 
         do {
             _ = try service.reorderItems(in: checklistID, orderedItemIDs: ids)
-            reload()
+            reloadAfterMutation()
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {
@@ -147,7 +162,7 @@ final class PrepareViewModel {
     func deleteItem(id: UUID, in checklistID: UUID) {
         do {
             _ = try service.deleteItem(id: id, in: checklistID)
-            reload()
+            reloadAfterMutation()
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {
@@ -159,7 +174,7 @@ final class PrepareViewModel {
         do {
             let run = try service.startOrActiveRun(for: checklistID)
             _ = try service.toggleItemInRun(runID: run.id, itemID: itemID)
-            reload()
+            reloadAfterMutation()
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {
@@ -171,7 +186,7 @@ final class PrepareViewModel {
         do {
             let run = try service.startOrActiveRun(for: checklistID)
             _ = try service.resetRun(runID: run.id)
-            reload()
+            reloadAfterMutation()
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {
@@ -182,7 +197,7 @@ final class PrepareViewModel {
     func linkChecklist(id: UUID, toDay day: LocalDay?, taskID: UUID?) {
         do {
             _ = try service.linkChecklist(id: id, toDay: day, taskID: taskID)
-            reload()
+            reloadAfterMutation()
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
         } catch {

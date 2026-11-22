@@ -53,19 +53,17 @@ struct DaywellRootTabView: View {
         .tint(Color.dwSageDeep)
         .onAppear {
             ensureViewModelsInitialized()
-            viewModel.refresh()
-            prepareViewModel?.reload()
-            reflectViewModel?.reload()
+            reloadAllTabs()
         }
-        .onChange(of: viewModel.selectedTab) { _, _ in
-            viewModel.refresh()
-            prepareViewModel?.reload()
-            reflectViewModel?.reload()
+        .onChange(of: viewModel.selectedTab) { _, newTab in
+            reloadTabIfNeeded(newTab)
         }
         .onChange(of: scenePhase) { _, newPhase in
             if newPhase == .active {
                 prepareViewModel?.reload()
                 reflectViewModel?.reload()
+                viewModel.markTabLoaded(.prepare)
+                viewModel.markTabLoaded(.reflect)
             }
         }
         .onOpenURL { url in
@@ -93,13 +91,34 @@ struct DaywellRootTabView: View {
         }
         #endif
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in
-            viewModel.refresh()
-            prepareViewModel?.reload()
-            reflectViewModel?.reload()
+            reloadAllTabs()
         }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
-            viewModel.refresh()
+            reloadAllTabs()
+        }
+    }
+
+    private func reloadAllTabs() {
+        viewModel.refresh()
+        prepareViewModel?.reload()
+        reflectViewModel?.reload()
+        for tab in DWAppTab.allCases {
+            viewModel.markTabLoaded(tab)
+        }
+    }
+
+    private func reloadTabIfNeeded(_ tab: DWAppTab) {
+        guard viewModel.consumeTabNeedsReload(tab) else { return }
+        switch tab {
+        case .today:
+            viewModel.apply(.foreground)
             prepareViewModel?.reload()
+            reflectViewModel?.reload()
+        case .tasks:
+            viewModel.apply(.foreground)
+        case .prepare:
+            prepareViewModel?.reload()
+        case .reflect:
             reflectViewModel?.reload()
         }
     }
@@ -146,11 +165,15 @@ struct DaywellRootTabView: View {
             calendar: .current,
             now: clock
         )
-        prepareViewModel = PrepareViewModel(
+        let prepared = PrepareViewModel(
             service: checklistService,
             calendar: .current,
             now: clock
         )
+        prepared.onMutation = { [weak viewModel] in
+            viewModel?.notifyExternalMutation(.checklist)
+        }
+        prepareViewModel = prepared
 
         let reflectionRepo = SwiftDataReflectionRepository(context: modelContext)
         let reflectionService = ReflectionService(
@@ -158,11 +181,15 @@ struct DaywellRootTabView: View {
             calendar: .current,
             now: clock
         )
-        reflectViewModel = ReflectViewModel(
+        let reflected = ReflectViewModel(
             service: reflectionService,
             calendar: .current,
             now: clock
         )
+        reflected.onMutation = { [weak viewModel] in
+            viewModel?.notifyExternalMutation(.reflection)
+        }
+        reflectViewModel = reflected
     }
 
     static func makeClock() -> () -> Date {

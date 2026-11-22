@@ -93,7 +93,7 @@ struct PrepareView: View {
             Text("Remove this checklist? You can't undo this.")
         }
         .onAppear {
-            viewModel.reload()
+            viewModel.reloadIfNeeded()
             consumePendingRouteIfNeeded()
         }
         .onChange(of: appViewModel?.pendingRoute) { _, _ in

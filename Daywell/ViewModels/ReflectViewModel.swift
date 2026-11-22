@@ -8,6 +8,8 @@ final class ReflectViewModel {
     private let service: ReflectionService
     private let calendar: Calendar
     private let now: () -> Date
+    private var lastLoadedDay: LocalDay?
+    var onMutation: (() -> Void)?
 
     var selectedDay: LocalDay
     var draft: ReflectionDraft = ReflectionDraft()
@@ -49,6 +51,12 @@ final class ReflectViewModel {
         draft.canSave
     }
 
+    func reloadIfNeeded() {
+        if lastLoadedDay != today {
+            reload()
+        }
+    }
+
     func reload() {
         do {
             let currentToday = today
@@ -64,6 +72,7 @@ final class ReflectViewModel {
             )
             shouldShowEveningPrompt = try service.shouldShowEveningPrompt()
             isEveningPromptEnabled = try service.isEveningPromptEnabled()
+            lastLoadedDay = currentToday
             errorMessage = nil
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -103,6 +112,7 @@ final class ReflectViewModel {
             draft = ReflectionDraft(from: saved)
             savedConfirmationVisible = true
             reload()
+            onMutation?()
             return true
         } catch let error as DaywellValidationError {
             errorMessage = error.gentleMessage
@@ -119,6 +129,7 @@ final class ReflectViewModel {
         do {
             try service.dismissEveningPromptForToday()
             shouldShowEveningPrompt = try service.shouldShowEveningPrompt()
+            onMutation?()
         } catch {
             shouldShowEveningPrompt = false
         }
@@ -129,6 +140,7 @@ final class ReflectViewModel {
             try service.setEveningPromptEnabled(enabled)
             isEveningPromptEnabled = try service.isEveningPromptEnabled()
             shouldShowEveningPrompt = try service.shouldShowEveningPrompt()
+            onMutation?()
         } catch {
             errorMessage = "We couldn't update that setting right now."
         }
