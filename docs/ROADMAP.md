@@ -178,12 +178,12 @@ Estimates assume a solo developer working with AI assistance. They are not commi
 
 | ID | Feature | Status |
 | --- | --- | --- |
-| DW-PERF-001 | Targeted task queries using `#Index` on `scheduledDay` | ⏳ Planned |
-| DW-PERF-002 | `TodayService`, `RoutineService`, and `rescheduleMany` avoid `fetchAll()` | ⏳ Planned |
-| DW-PERF-003 | Scoped refreshes driven by pure `RefreshPolicy` in `DaywellCore` | ⏳ Planned |
-| DW-PERF-004 | Routine instances materialized once per day and on routine changes | ⏳ Planned |
-| DW-PERF-005 | Gate widget timeline reloads and Spotlight syncs to relevant mutations | ⏳ Planned |
-| DW-PERF-006 | Tab switches reload only the visible tab when stale | ⏳ Planned |
+| DW-PERF-001 | Targeted task queries using `#Index` on `scheduledDay` | ✅ Done |
+| DW-PERF-002 | `TodayService`, `RoutineService`, and `rescheduleMany` avoid `fetchAll()` | ✅ Done |
+| DW-PERF-003 | Scoped refreshes driven by pure `RefreshPolicy` in `DaywellCore` | ✅ Done |
+| DW-PERF-004 | Routine instances materialized once per day and on routine changes | ✅ Done |
+| DW-PERF-005 | Gate widget timeline reloads and Spotlight syncs to relevant mutations | ✅ Done |
+| DW-PERF-006 | Tab switches reload only the visible tab when stale | ✅ Done |
 
 ### M3 — Ease of Use (P2)
 
