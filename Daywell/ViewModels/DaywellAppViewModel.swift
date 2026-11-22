@@ -258,15 +258,20 @@ final class DaywellAppViewModel {
                 }
             }
 
-            if let taskRepo = taskRepository, let checklistRepo = checklistRepository, settingsRepository != nil {
+            if RefreshPolicy.syncsSpotlight(for: mutation),
+               let taskRepo = taskRepository,
+               let checklistRepo = checklistRepository,
+               settingsRepository != nil {
                 let tasks = try taskRepo.fetchAll()
                 let checklists = try checklistRepo.allChecklists()
                 try? spotlightService.syncAll(tasks: tasks, checklists: checklists, isEnabled: isSpotlightEnabled)
             }
 
-            #if canImport(WidgetKit)
-            WidgetCenter.shared.reloadAllTimelines()
-            #endif
+            if RefreshPolicy.reloadsWidgets(for: mutation) {
+                #if canImport(WidgetKit)
+                WidgetCenter.shared.reloadAllTimelines()
+                #endif
+            }
 
             errorMessage = nil
         } catch let error as DaywellValidationError {

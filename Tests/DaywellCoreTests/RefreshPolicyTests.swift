@@ -77,4 +77,41 @@ struct RefreshPolicyTests {
             RefreshPolicy.ensuresRoutineInstances(for: .foreground, lastEnsuredDay: day1, currentDay: day2) == true
         )
     }
+
+    @Test("DW-PERF-005 Widget reloads and Spotlight syncs are gated to relevant mutations")
+    func widgetReloadsAndSpotlightSyncsAreGated() {
+        // Widget reloads
+        #expect(RefreshPolicy.reloadsWidgets(for: .task) == true)
+        #expect(RefreshPolicy.reloadsWidgets(for: .energy) == true)
+        #expect(RefreshPolicy.reloadsWidgets(for: .routine) == true)
+        #expect(RefreshPolicy.reloadsWidgets(for: .setting(.gentleDay)) == true)
+        #expect(RefreshPolicy.reloadsWidgets(for: .setting(.widgetRedaction)) == true)
+        #expect(RefreshPolicy.reloadsWidgets(for: .dayChanged) == true)
+        #expect(RefreshPolicy.reloadsWidgets(for: .imported) == true)
+        #expect(RefreshPolicy.reloadsWidgets(for: .reset) == true)
+
+        #expect(RefreshPolicy.reloadsWidgets(for: .helper) == false)
+        #expect(RefreshPolicy.reloadsWidgets(for: .checklist) == false)
+        #expect(RefreshPolicy.reloadsWidgets(for: .reflection) == false)
+        #expect(RefreshPolicy.reloadsWidgets(for: .setting(.spotlight)) == false)
+        #expect(RefreshPolicy.reloadsWidgets(for: .setting(.energyReminder)) == false)
+        #expect(RefreshPolicy.reloadsWidgets(for: .setting(.appLock)) == false)
+        #expect(RefreshPolicy.reloadsWidgets(for: .foreground) == false)
+
+        // Spotlight syncs
+        #expect(RefreshPolicy.syncsSpotlight(for: .task) == true)
+        #expect(RefreshPolicy.syncsSpotlight(for: .routine) == true)
+        #expect(RefreshPolicy.syncsSpotlight(for: .checklist) == true)
+        #expect(RefreshPolicy.syncsSpotlight(for: .setting(.spotlight)) == true)
+        #expect(RefreshPolicy.syncsSpotlight(for: .dayChanged) == true)
+        #expect(RefreshPolicy.syncsSpotlight(for: .imported) == true)
+        #expect(RefreshPolicy.syncsSpotlight(for: .reset) == true)
+
+        #expect(RefreshPolicy.syncsSpotlight(for: .energy) == false)
+        #expect(RefreshPolicy.syncsSpotlight(for: .helper) == false)
+        #expect(RefreshPolicy.syncsSpotlight(for: .reflection) == false)
+        #expect(RefreshPolicy.syncsSpotlight(for: .setting(.gentleDay)) == false)
+        #expect(RefreshPolicy.syncsSpotlight(for: .setting(.widgetRedaction)) == false)
+        #expect(RefreshPolicy.syncsSpotlight(for: .foreground) == false)
+    }
 }

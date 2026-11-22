@@ -99,4 +99,26 @@ public enum RefreshPolicy {
             return false
         }
     }
+
+    public static func reloadsWidgets(for mutation: DaywellMutation) -> Bool {
+        switch mutation {
+        case .task, .energy, .routine, .dayChanged, .imported, .reset:
+            return true
+        case .setting(let key):
+            return key == .gentleDay || key == .widgetRedaction
+        case .helper, .checklist, .reflection, .foreground:
+            return false
+        }
+    }
+
+    public static func syncsSpotlight(for mutation: DaywellMutation) -> Bool {
+        switch mutation {
+        case .task, .routine, .checklist, .dayChanged, .imported, .reset:
+            return true
+        case .setting(let key):
+            return key == .spotlight
+        case .energy, .helper, .reflection, .foreground:
+            return false
+        }
+    }
 }
