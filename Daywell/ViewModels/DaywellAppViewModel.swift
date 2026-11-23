@@ -55,6 +55,7 @@ final class DaywellAppViewModel {
     private(set) var helperSections: HelperRequestSections = HelperRequestSections()
     private(set) var pendingRoute: DaywellRoute?
     private var tabRefreshTracker = TabRefreshTracker()
+    @ObservationIgnored private var inlineEnergyCheckIn: InlineEnergyCheckIn?
     var errorMessage: String?
 
     init(
@@ -109,6 +110,9 @@ final class DaywellAppViewModel {
             someday: PriorityGroupedTasks(),
             done: []
         )
+        self.inlineEnergyCheckIn = InlineEnergyCheckIn { [weak self] level in
+            self?.setEnergy(level: level, note: nil)
+        }
         refresh()
         consumeRouteBridgeIfNeeded()
     }
@@ -333,6 +337,12 @@ final class DaywellAppViewModel {
         } catch {
             errorMessage = "We couldn't save your energy entry right now."
         }
+    }
+
+    /// DW-EASE-001: a tap on Today's inline selector saves at once;
+    /// VoiceOver adjustments save after a short pause.
+    func selectInlineEnergy(_ level: Int, source: EnergySelectionSource) {
+        inlineEnergyCheckIn?.select(level, source: source)
     }
 
     func quickAddTask(title: String, priority: TaskPriority) -> Bool {

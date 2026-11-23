@@ -92,10 +92,18 @@ public struct EnergySun: View {
     }
 }
 
+/// How a level was chosen in `EnergySelector`: a direct tap, or a
+/// VoiceOver adjustable (swipe up/down) step.
+public enum EnergySelectionSource: Equatable, Sendable {
+    case tap
+    case adjustment
+}
+
 public struct EnergySelector: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding public var selectedLevel: Int?
     public let labels: [Int: String]
+    public let onSelect: ((Int, EnergySelectionSource) -> Void)?
 
     public static let defaultLabels: [Int: String] = [
         1: "Resting",
@@ -107,10 +115,24 @@ public struct EnergySelector: View {
 
     public init(
         selectedLevel: Binding<Int?>,
-        labels: [Int: String] = EnergySelector.defaultLabels
+        labels: [Int: String] = EnergySelector.defaultLabels,
+        onSelect: ((Int, EnergySelectionSource) -> Void)? = nil
     ) {
         self._selectedLevel = selectedLevel
         self.labels = labels
+        self.onSelect = onSelect
+    }
+
+    /// Updates the binding and reports the choice to `onSelect`.
+    public func select(_ level: Int, source: EnergySelectionSource, animated: Bool = false) {
+        if animated {
+            withAnimation(.spring(duration: 0.4, bounce: 0.2)) {
+                selectedLevel = level
+            }
+        } else {
+            selectedLevel = level
+        }
+        onSelect?(level, source)
     }
 
     public var body: some View {
@@ -119,13 +141,7 @@ public struct EnergySelector: View {
                 let isSelected = selectedLevel == level
                 let levelLabel = labels[level] ?? "Level \(level)"
                 Button {
-                    if reduceMotion {
-                        selectedLevel = level
-                    } else {
-                        withAnimation(.spring(duration: 0.4, bounce: 0.2)) {
-                            selectedLevel = level
-                        }
-                    }
+                    select(level, source: .tap, animated: !reduceMotion)
                 } label: {
                     VStack(spacing: DWSpacing.xxs) {
                         Image(systemName: "sun.max", variableValue: Double(level) / 5.0)
@@ -142,9 +158,11 @@ public struct EnergySelector: View {
                             .font(.dwCaption)
                             .foregroundStyle(isSelected ? Color.dwInk : Color.dwInkSoft)
                             .lineLimit(1)
+                            .fixedSize(horizontal: true, vertical: false)
                             .minimumScaleFactor(0.8)
                     }
                     .frame(maxWidth: .infinity, minHeight: 68)
+                    .contentShape(Rectangle())
                     .padding(.vertical, DWSpacing.xs)
                     .background(
                         isSelected ? Color.dwSunlight.opacity(0.20) : Color.dwSurfaceMuted,
@@ -168,9 +186,9 @@ public struct EnergySelector: View {
             let current = selectedLevel ?? 3
             switch direction {
             case .increment:
-                selectedLevel = min(5, current + 1)
+                select(min(5, current + 1), source: .adjustment)
             case .decrement:
-                selectedLevel = max(1, current - 1)
+                select(max(1, current - 1), source: .adjustment)
             @unknown default:
                 break
             }

@@ -13,12 +13,21 @@ final class DaywellPhase2UITests: XCTestCase {
         // DW-TODAY-002 Invite state
         let energyCardPrompt = app.staticTexts["How much room do you have today?"]
         XCTAssertTrue(energyCardPrompt.exists)
-        energyCardPrompt.tap()
 
-        // DW-ENERGY-001..003 Select level 4 and add note
+        // DW-EASE-001 One tap on the inline selector saves today's energy
         let level4Button = app.buttons["Energy 4 of 5, Good"]
         XCTAssertTrue(level4Button.waitForExistence(timeout: 3))
         level4Button.tap()
+
+        // DW-TODAY-002 Recorded state on Today screen
+        XCTAssertTrue(app.staticTexts["4 / 5"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["A good amount of room today."].exists)
+        XCTAssertFalse(app.buttons["Energy 4 of 5, Good"].exists)
+
+        // DW-ENERGY-001..004 Open energy sheet, add a note, view history
+        app.staticTexts["4 / 5"].tap()
+        let historyHeader = app.staticTexts["Personal energy history"]
+        XCTAssertTrue(historyHeader.waitForExistence(timeout: 3))
 
         let noteField = app.textFields["Energy note field"]
         if noteField.exists {
@@ -30,14 +39,20 @@ final class DaywellPhase2UITests: XCTestCase {
         XCTAssertTrue(saveButton.exists)
         saveButton.tap()
 
-        // DW-TODAY-002 Recorded state on Today screen
         XCTAssertTrue(app.staticTexts["4 / 5"].waitForExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["A good amount of room today."].exists)
+    }
 
-        // DW-ENERGY-004 Open energy sheet and view history
-        app.staticTexts["4 / 5"].tap()
-        let historyHeader = app.staticTexts["Personal energy history"]
-        XCTAssertTrue(historyHeader.waitForExistence(timeout: 3))
+    func testDWEASE001InlineCheckInLinkOpensNotesAndHistory() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
+        app.launch()
+
+        let link = app.buttons["Add an energy note or see history"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        link.tap()
+
+        XCTAssertTrue(app.staticTexts["Personal energy history"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Save energy"].exists)
     }
 
     func testDWTODAY003To005And007QuickAddProgressRingAndGentleDay() throws {
