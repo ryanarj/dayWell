@@ -12,6 +12,7 @@ struct TodayView: View {
     @State private var editingTask: TaskItemSnapshot?
     @State private var taskPendingRemoval: TaskItemSnapshot?
     @State private var isDoneExpanded = false
+    @State private var inlineEnergyLevel: Int?
 
     private var snapshot: TodaySnapshot {
         viewModel.todaySnapshot
@@ -97,31 +98,57 @@ struct TodayView: View {
                         }
                     }
 
-                    // DW-TODAY-002 Energy card
-                    Button {
-                        showingEnergySheet = true
-                    } label: {
+                    // DW-TODAY-002 Energy card · DW-EASE-001 one-tap inline check-in
+                    switch snapshot.energyCard {
+                    case .checkInPrompt(let title):
                         DWCard {
-                            switch snapshot.energyCard {
-                            case .checkInPrompt(let title):
+                            VStack(alignment: .leading, spacing: DWSpacing.md) {
                                 HStack(spacing: DWSpacing.md) {
                                     Image(systemName: "sun.max")
-                                        .font(.system(size: 28, weight: .regular))
+                                        .font(.dwTitle)
                                         .symbolRenderingMode(.hierarchical)
                                         .foregroundStyle(Color.dwSunlight)
+                                        .accessibilityHidden(true)
 
                                     VStack(alignment: .leading, spacing: DWSpacing.xxs) {
                                         Text(title)
                                             .font(.dwHeadline)
                                             .foregroundStyle(Color.dwInk)
+                                            .accessibilityAddTraits(.isHeader)
 
-                                        Text("Tap to check in with your energy")
+                                        Text("Tap a sun to save it. You can change it anytime.")
                                             .font(.dwCaption)
                                             .foregroundStyle(Color.dwInkSoft)
                                     }
-                                    Spacer()
+                                    Spacer(minLength: 0)
                                 }
-                            case .recorded(let level, _, let label, let supportiveLine, let note):
+
+                                EnergySelector(
+                                    selectedLevel: $inlineEnergyLevel,
+                                    onSelect: { level, source in
+                                        viewModel.selectInlineEnergy(level, source: source)
+                                    }
+                                )
+
+                                Button {
+                                    showingEnergySheet = true
+                                } label: {
+                                    Text("Add a note or see history")
+                                        .font(.dwCaption)
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(Color.dwSageDeep)
+                                        .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Add an energy note or see history")
+                            }
+                        }
+                    case .recorded(let level, _, let label, let supportiveLine, let note):
+                        Button {
+                            showingEnergySheet = true
+                        } label: {
+                            DWCard {
                                 VStack(alignment: .leading, spacing: DWSpacing.xs) {
                                     EnergySun(
                                         level: level,
@@ -136,9 +163,10 @@ struct TodayView: View {
                                 }
                             }
                         }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Today's energy card")
+                        .accessibilityHint("Opens your energy note and history")
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Today's energy card")
 
                     // DW-TODAY-006 Bring forward banner
                     if let banner = snapshot.bringForwardBanner {

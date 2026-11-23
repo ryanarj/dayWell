@@ -386,6 +386,7 @@ Notation: **Given** (context) · **When** (action) · **Then** (outcome).
 
 #### DW-EASE-001 — One-tap inline energy check-in
 - On Today, when no energy is set yet, `EnergySelector` renders inline so one tap saves today's energy immediately; an optional link opens notes and history.
+- VoiceOver adjustable (swipe up/down) changes on the inline selector are saved once, about 0.6 s after the last change, instead of one write per step.
 
 #### DW-EASE-002 — Row actions on Today
 - Tasks on Today provide a quiet ellipsis menu and context menu with Edit, Move to tomorrow, Skip today (routines), and Remove.
