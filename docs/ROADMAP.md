@@ -190,7 +190,7 @@ Estimates assume a solo developer working with AI assistance. They are not commi
 | ID | Feature | Status |
 | --- | --- | --- |
 | DW-EASE-001 | One-tap inline energy check-in on Today | ✅ Done |
-| DW-EASE-002 | Direct row actions on Today (menu + context menu) | ⏳ Planned |
+| DW-EASE-002 | Direct row actions on Today (menu + context menu) | ✅ Done |
 | DW-EASE-003 | Gentle Undo toast for Move to tomorrow and Skip today | ⏳ Planned |
 | DW-EASE-004 | Actionable Gentle Day suggestion in effort budget hint | ⏳ Planned |
 | DW-EASE-005 | Quick Add keyboard submit and optional When/Effort pills | ⏳ Planned |
