@@ -151,7 +151,17 @@ struct DesignSystemTests {
             onRequestRemove: {}
         )
 
-        _ = (selector, quickAdd, banner, row)
+        #expect(row.hasActions == true)
+        let rowWithoutActions = TaskRow(
+            title: "Simple task",
+            priority: .optional,
+            effort: 1,
+            isCompleted: false,
+            onToggleComplete: {}
+        )
+        #expect(rowWithoutActions.hasActions == false)
+
+        _ = (selector, quickAdd, banner, row, rowWithoutActions)
     }
 
     @Test("DW-FND-006 GentleBanner instantiates cleanly with title, message, primary action, and dismiss action")

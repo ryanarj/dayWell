@@ -320,8 +320,49 @@ public struct TaskRow: View {
         self.onRequestRemove = onRequestRemove
     }
 
+    public var hasActions: Bool {
+        onEdit != nil || onMoveToTomorrow != nil || onSkipToday != nil || onRequestRemove != nil
+    }
+
+    @ViewBuilder
+    private var actionMenuItems: some View {
+        if let onEdit {
+            Button(action: onEdit) {
+                Label("Edit", systemImage: "pencil")
+            }
+        }
+        if let onMoveToTomorrow {
+            Button(action: onMoveToTomorrow) {
+                Label("Move to tomorrow", systemImage: "sunrise")
+            }
+        }
+        if let onSkipToday {
+            Button(action: onSkipToday) {
+                Label("Skip today", systemImage: "forward")
+            }
+        }
+        if let onRequestRemove {
+            Button(role: .destructive, action: onRequestRemove) {
+                Label("Remove", systemImage: "trash")
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func withContextMenuIfNeeded<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        if hasActions {
+            content()
+                .contextMenu {
+                    actionMenuItems
+                }
+        } else {
+            content()
+        }
+    }
+
     public var body: some View {
-        HStack(alignment: .top, spacing: DWSpacing.sm) {
+        withContextMenuIfNeeded {
+            HStack(alignment: .top, spacing: DWSpacing.sm) {
             Button {
                 if reduceMotion {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -357,29 +398,45 @@ public struct TaskRow: View {
             }
 
             VStack(alignment: .leading, spacing: DWSpacing.xs) {
-                VStack(alignment: .leading, spacing: DWSpacing.xxs) {
-                    Text(title)
-                        .font(.dwHeadline)
-                        .foregroundStyle(isCompleted ? Color.dwInkSoft : Color.dwInk)
-                        .strikethrough(isCompleted, color: Color.dwInkSoft)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                HStack(alignment: .top, spacing: DWSpacing.xs) {
+                    VStack(alignment: .leading, spacing: DWSpacing.xxs) {
+                        Text(title)
+                            .font(.dwHeadline)
+                            .foregroundStyle(isCompleted ? Color.dwInkSoft : Color.dwInk)
+                            .strikethrough(isCompleted, color: Color.dwInkSoft)
+                            .frame(maxWidth: .infinity, alignment: .leading)
 
-                    if let notes, !notes.isEmpty {
-                        Text(notes)
-                            .font(.dwBody)
-                            .foregroundStyle(Color.dwInkSoft)
-                            .lineLimit(2)
+                        if let notes, !notes.isEmpty {
+                            Text(notes)
+                                .font(.dwBody)
+                                .foregroundStyle(Color.dwInkSoft)
+                                .lineLimit(2)
+                        }
+
+                        if let statusCaption {
+                            Text(statusCaption)
+                                .font(.dwCaption)
+                                .foregroundStyle(Color.dwInkSoft)
+                        }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        onEdit?()
                     }
 
-                    if let statusCaption {
-                        Text(statusCaption)
-                            .font(.dwCaption)
-                            .foregroundStyle(Color.dwInkSoft)
+                    if hasActions {
+                        Menu {
+                            actionMenuItems
+                        } label: {
+                            Image(systemName: "ellipsis")
+                                .font(.system(size: 16, weight: .regular))
+                                .foregroundStyle(Color.dwInkSoft)
+                                .frame(minWidth: 44, minHeight: 44, alignment: .topTrailing)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Actions for \(title)")
                     }
-                }
-                .contentShape(Rectangle())
-                .onTapGesture {
-                    onEdit?()
                 }
 
                 if dynamicTypeSize.isAccessibilitySize {
@@ -412,6 +469,7 @@ public struct TaskRow: View {
                 .stroke(Color.dwHairline, lineWidth: 1)
         )
         .opacity(isCompleted ? 0.72 : 1.0)
+        }
     }
 
     private func skipTodayButton(action: @escaping () -> Void) -> some View {

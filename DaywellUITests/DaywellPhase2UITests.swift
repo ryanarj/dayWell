@@ -108,6 +108,36 @@ final class DaywellPhase2UITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["1 of 2 done"].waitForExistence(timeout: 3))
     }
 
+    func testDWEASE002TodayRowActionsMenuAndMoveToTomorrow() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
+        app.launch()
+
+        // Quick add a task to Today
+        let quickAdd = app.buttons["Quick add task"]
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 5))
+        quickAdd.tap()
+
+        let titleField = app.textFields["Quick add title field"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 3))
+        titleField.typeText("Pick up groceries")
+        app.buttons["Add to today"].tap()
+
+        XCTAssertTrue(app.staticTexts["Pick up groceries"].waitForExistence(timeout: 3))
+
+        // DW-EASE-002 Ellipsis menu provides direct row actions
+        let actionsButton = app.buttons["Actions for Pick up groceries"]
+        XCTAssertTrue(actionsButton.waitForExistence(timeout: 3))
+        actionsButton.tap()
+
+        let moveToTomorrow = app.buttons["Move to tomorrow"]
+        XCTAssertTrue(moveToTomorrow.waitForExistence(timeout: 3))
+        moveToTomorrow.tap()
+
+        // Moved task disappears from Today priorities
+        XCTAssertFalse(app.staticTexts["Pick up groceries"].waitForExistence(timeout: 2))
+    }
+
     func testDWTODAY006BringForwardBannerMovesEarlierTasks() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting-in-memory", "--uitesting-seed-earlier-task"]
