@@ -147,6 +147,44 @@ final class DaywellPhase2UITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Pick up groceries"].waitForExistence(timeout: 3))
     }
 
+    func testDWEASE004EffortBudgetHintActionTurnsOnGentleDay() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
+        app.launch()
+
+        // 1. Set energy to level 1 (budget = 3)
+        let level1Button = app.buttons["Energy 1 of 5, Resting"]
+        XCTAssertTrue(level1Button.waitForExistence(timeout: 5))
+        level1Button.tap()
+
+        // 2. Add an Essential task with default effort 2 (total 2 <= 3, fits comfortably)
+        let quickAdd = app.buttons["Quick add task"]
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 3))
+        quickAdd.tap()
+
+        let titleField = app.textFields["Quick add title field"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 3))
+        titleField.typeText("Morning stretches")
+        app.buttons["Priority option Essential"].tap()
+        app.buttons["Add to today"].tap()
+
+        // 3. Add an Optional task with effort 2 (total 4 > 3 -> over budget)
+        quickAdd.tap()
+        XCTAssertTrue(titleField.waitForExistence(timeout: 3))
+        titleField.typeText("Read article")
+        app.buttons["Add to today"].tap()
+
+        // DW-EASE-004 Effort hint banner offers "Turn on Gentle Day" action
+        let turnOnGentleDayButton = app.buttons["Turn on Gentle Day"]
+        XCTAssertTrue(turnOnGentleDayButton.waitForExistence(timeout: 3))
+        turnOnGentleDayButton.tap()
+
+        // Gentle Day is now active: toggle reflects active state, optional task rests
+        XCTAssertTrue(app.staticTexts["Gentle Day on"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Read article"].exists)
+        XCTAssertTrue(app.staticTexts["Morning stretches"].exists)
+    }
+
     func testDWTODAY006BringForwardBannerMovesEarlierTasks() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting-in-memory", "--uitesting-seed-earlier-task"]

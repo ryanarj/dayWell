@@ -309,6 +309,10 @@ struct TaskServiceTests {
         #expect(overHint.isOverBudget == true)
         #expect(overHint.message == "This looks like a full day — it's okay to move something.")
 
+        // DW-EASE-004 Over budget hints provide action copy
+        #expect(overHint.actionTitle == "Turn on Gentle Day")
+        #expect(withinHint?.actionTitle == nil)
+
         // Turn off effort budget hint in Settings
         try service.setEffortBudgetHintEnabled(false)
         #expect(try service.effortBudgetHint(today: today) == nil)

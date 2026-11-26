@@ -66,9 +66,14 @@ struct TasksView: View {
 
                     if let hint = viewModel.todaySnapshot.effortBudgetHint {
                         Section {
+                            let canSuggestGentleDay = hint.isOverBudget && !viewModel.todaySnapshot.isGentleDayActive
                             GentleBanner(
                                 title: hint.message,
-                                subtitle: "Planned effort: \(hint.plannedEffort) · Today's room: \(hint.availableRoom)"
+                                subtitle: "Planned effort: \(hint.plannedEffort) · Today's room: \(hint.availableRoom)",
+                                primaryActionTitle: canSuggestGentleDay ? hint.actionTitle : nil,
+                                onPrimaryAction: canSuggestGentleDay ? {
+                                    viewModel.setGentleDay(true)
+                                } : nil
                             )
                             .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                             .listRowBackground(Color.clear)

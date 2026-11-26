@@ -87,17 +87,20 @@ public struct EffortBudgetHint: Equatable, Sendable {
     public let availableRoom: Int
     public let isOverBudget: Bool
     public let message: String
+    public let actionTitle: String?
 
     public init(
         plannedEffort: Int,
         availableRoom: Int,
         isOverBudget: Bool,
-        message: String
+        message: String,
+        actionTitle: String? = nil
     ) {
         self.plannedEffort = plannedEffort
         self.availableRoom = availableRoom
         self.isOverBudget = isOverBudget
         self.message = message
+        self.actionTitle = actionTitle
     }
 
     public static func compute(plannedEffort: Int, energyLevel: Int) -> EffortBudgetHint? {
@@ -107,11 +110,13 @@ public struct EffortBudgetHint: Equatable, Sendable {
         let message = isOver
             ? "This looks like a full day — it's okay to move something."
             : "Your plans fit comfortably within today's room."
+        let actionTitle = isOver ? "Turn on Gentle Day" : nil
         return EffortBudgetHint(
             plannedEffort: plannedEffort,
             availableRoom: availableRoom,
             isOverBudget: isOver,
-            message: message
+            message: message,
+            actionTitle: actionTitle
         )
     }
 }
