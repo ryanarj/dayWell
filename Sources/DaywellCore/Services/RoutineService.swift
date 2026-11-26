@@ -128,4 +128,28 @@ public final class RoutineService {
         try? spotlightService?.removeTask(id: taskID)
         try taskRepository.delete(id: taskID)
     }
+
+    /// Undoes a skipped routine instance on a given day (DW-EASE-003).
+    /// Removes the skipped day record from the routine and re-creates the task instance.
+    @discardableResult
+    public func undoSkip(
+        routineID: UUID,
+        on day: LocalDay
+    ) throws -> TaskItemSnapshot {
+        guard let routine = try routineRepository.fetch(id: routineID) else {
+            throw DaywellValidationError.routineNotFound(routineID)
+        }
+        _ = try routineRepository.removeSkippedDay(day, for: routineID, updatedAt: now())
+        let instance = try taskRepository.create(
+            title: routine.title,
+            notes: nil,
+            priority: routine.priority,
+            effort: routine.effort,
+            scheduledDay: day,
+            reminderAt: nil,
+            routineID: routine.id,
+            now: now()
+        )
+        return instance
+    }
 }
