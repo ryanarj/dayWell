@@ -74,6 +74,12 @@ public protocol RoutineRepositoryProtocol {
         for routineID: UUID,
         updatedAt: Date
     ) throws -> RoutineSnapshot
+    @discardableResult
+    func removeSkippedDay(
+        _ day: LocalDay,
+        for routineID: UUID,
+        updatedAt: Date
+    ) throws -> RoutineSnapshot
     func delete(id: UUID) throws
 }
 
@@ -152,6 +158,23 @@ public final class SwiftDataRoutineRepository: RoutineRepositoryProtocol {
         }
         var skipped = entity.skippedLocalDays
         skipped.insert(day)
+        entity.skippedLocalDays = skipped
+        entity.updatedAt = updatedAt
+        try context.save()
+        return snapshot(from: entity)
+    }
+
+    @discardableResult
+    public func removeSkippedDay(
+        _ day: LocalDay,
+        for routineID: UUID,
+        updatedAt: Date
+    ) throws -> RoutineSnapshot {
+        guard let entity = try fetchEntity(id: routineID) else {
+            throw DaywellValidationError.routineNotFound(routineID)
+        }
+        var skipped = entity.skippedLocalDays
+        skipped.remove(day)
         entity.skippedLocalDays = skipped
         entity.updatedAt = updatedAt
         try context.save()

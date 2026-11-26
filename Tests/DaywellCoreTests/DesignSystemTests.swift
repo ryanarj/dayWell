@@ -161,7 +161,11 @@ struct DesignSystemTests {
         )
         #expect(rowWithoutActions.hasActions == false)
 
-        _ = (selector, quickAdd, banner, row, rowWithoutActions)
+        let toast = DWToast(message: "Moved to tomorrow", onUndo: {})
+        #expect(toast.message == "Moved to tomorrow")
+        #expect(toast.undoTitle == "Undo")
+
+        _ = (selector, quickAdd, banner, row, rowWithoutActions, toast)
     }
 
     @Test("DW-FND-006 GentleBanner instantiates cleanly with title, message, primary action, and dismiss action")

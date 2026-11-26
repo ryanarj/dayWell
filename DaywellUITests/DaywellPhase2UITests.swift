@@ -135,7 +135,16 @@ final class DaywellPhase2UITests: XCTestCase {
         moveToTomorrow.tap()
 
         // Moved task disappears from Today priorities
-        XCTAssertFalse(app.staticTexts["Pick up groceries"].waitForExistence(timeout: 2))
+        let taskText = app.staticTexts["Pick up groceries"]
+        XCTAssertTrue(taskText.waitForNonExistence(timeout: 2))
+
+        // DW-EASE-003 Undo toast appears with Undo button; tapping Undo restores the task to Today
+        let undoButton = app.buttons["Undo"]
+        XCTAssertTrue(undoButton.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["Moved to tomorrow"].exists)
+        undoButton.tap()
+
+        XCTAssertTrue(app.staticTexts["Pick up groceries"].waitForExistence(timeout: 3))
     }
 
     func testDWTODAY006BringForwardBannerMovesEarlierTasks() throws {

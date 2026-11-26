@@ -2,6 +2,7 @@ import DaywellCore
 import SwiftUI
 
 struct TodayView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let viewModel: DaywellAppViewModel
     var prepareViewModel: PrepareViewModel? = nil
     var reflectViewModel: ReflectViewModel? = nil
@@ -280,12 +281,44 @@ struct TodayView: View {
                 .padding(.bottom, 76)
             }
 
+            // DW-EASE-003 Gentle Undo Toast
+            if let toast = viewModel.activeToast {
+                VStack {
+                    Spacer()
+                    HStack {
+                        DWToast(
+                            message: toast.message,
+                            undoTitle: "Undo",
+                            onUndo: {
+                                viewModel.performUndo()
+                            },
+                            onDismiss: {
+                                viewModel.dismissToast()
+                            }
+                        )
+                        Spacer()
+                    }
+                    .padding(.leading, DWSpacing.screenMargin)
+                    .padding(.bottom, DWSpacing.screenMargin)
+                    .transition(
+                        reduceMotion
+                            ? .opacity
+                            : .asymmetric(
+                                insertion: .move(edge: .bottom).combined(with: .opacity),
+                                removal: .opacity
+                            )
+                    )
+                }
+                .frame(maxWidth: .infinity, alignment: .bottomLeading)
+            }
+
             // DW-TODAY-005 Floating glass quick-add button
             QuickAddButton {
                 showingQuickAddSheet = true
             }
             .padding(DWSpacing.screenMargin)
         }
+        .animation(reduceMotion ? .none : .spring(duration: 0.35, bounce: 0.2), value: viewModel.activeToast)
         .sheet(isPresented: $showingEnergySheet) {
             EnergySheetView(viewModel: viewModel)
         }

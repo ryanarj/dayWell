@@ -2,6 +2,9 @@ import DaywellCore
 import Foundation
 import Observation
 import SwiftData
+#if canImport(UIKit)
+import UIKit
+#endif
 #if canImport(WidgetKit)
 import WidgetKit
 #endif
@@ -57,6 +60,14 @@ final class DaywellAppViewModel {
     private var tabRefreshTracker = TabRefreshTracker()
     @ObservationIgnored private var inlineEnergyCheckIn: InlineEnergyCheckIn?
     var errorMessage: String?
+
+    // DW-EASE-003 Undo Toast State
+    struct ToastState: Equatable {
+        let message: String
+        let undoAction: UndoAction
+    }
+    private(set) var activeToast: ToastState?
+    @ObservationIgnored private var toastDismissTask: Task<Void, Never>?
 
     init(
         energyService: EnergyService,
@@ -411,8 +422,10 @@ final class DaywellAppViewModel {
 
     func moveTaskToTomorrow(id: UUID) {
         do {
+            let previousDay = taskSnapshot(id: id)?.scheduledDay
             _ = try taskService.moveToTomorrow(id: id, today: currentDay)
             apply(.task)
+            showToast(message: "Moved to tomorrow", undoAction: .reschedule(taskID: id, from: previousDay))
         } catch {
             errorMessage = "We couldn't move that task right now."
         }
@@ -424,6 +437,47 @@ final class DaywellAppViewModel {
             apply(.task)
         } catch {
             errorMessage = "We couldn't reschedule that task right now."
+        }
+    }
+
+    func showToast(message: String, undoAction: UndoAction) {
+        toastDismissTask?.cancel()
+        activeToast = ToastState(message: message, undoAction: undoAction)
+        #if canImport(UIKit)
+        UIAccessibility.post(notification: .announcement, argument: message)
+        let isVoiceOverRunning = UIAccessibility.isVoiceOverRunning
+        #else
+        let isVoiceOverRunning = false
+        #endif
+        let isUITesting = ProcessInfo.processInfo.arguments.contains("--uitesting-in-memory")
+        let dismissDelay: Duration = isUITesting ? .seconds(12) : (isVoiceOverRunning ? .seconds(8) : .seconds(4))
+        toastDismissTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: dismissDelay)
+            if !Task.isCancelled {
+                self?.dismissToast()
+            }
+        }
+    }
+
+    func dismissToast() {
+        toastDismissTask?.cancel()
+        toastDismissTask = nil
+        activeToast = nil
+    }
+
+    func performUndo() {
+        guard let toast = activeToast else { return }
+        dismissToast()
+        switch toast.undoAction {
+        case .reschedule(let taskID, let fromDay):
+            rescheduleTask(id: taskID, to: fromDay)
+        case .unskip(let routineID, let day):
+            do {
+                _ = try routineService.undoSkip(routineID: routineID, on: day)
+                apply(.routine)
+            } catch {
+                errorMessage = "We couldn't undo that skip right now."
+            }
         }
     }
 
@@ -529,8 +583,12 @@ final class DaywellAppViewModel {
 
     func skipRoutineInstance(taskID: UUID) {
         do {
+            let routineID = taskSnapshot(id: taskID)?.routineID
             try routineService.skipInstance(taskID: taskID, on: currentDay)
             apply(.routine)
+            if let routineID {
+                showToast(message: "Skipped for today", undoAction: .unskip(routineID: routineID, on: currentDay))
+            }
         } catch {
             errorMessage = "We couldn't skip that routine right now."
         }
