@@ -213,11 +213,16 @@ struct TodayView: View {
                         }
                     }
 
-                    // DW-TASK-008 Effort budget hint
+                    // DW-TASK-008 Effort budget hint · DW-EASE-004 Actionable Gentle Day suggestion
                     if let hint = snapshot.effortBudgetHint {
+                        let canSuggestGentleDay = hint.isOverBudget && !snapshot.isGentleDayActive
                         GentleBanner(
                             title: hint.message,
-                            subtitle: "Planned effort: \(hint.plannedEffort) · Today's room: \(hint.availableRoom)"
+                            subtitle: "Planned effort: \(hint.plannedEffort) · Today's room: \(hint.availableRoom)",
+                            primaryActionTitle: canSuggestGentleDay ? hint.actionTitle : nil,
+                            onPrimaryAction: canSuggestGentleDay ? {
+                                viewModel.setGentleDay(true)
+                            } : nil
                         )
                     }
 
