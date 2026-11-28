@@ -438,4 +438,59 @@ struct TodayServiceTests {
         #expect(spyTaskRepo.fetchScheduledOnCount > 0)
         #expect(spyTaskRepo.fetchIncompleteBeforeCount > 0)
     }
+
+    @Test("DW-EASE-005 QuickAddWhen calculates target days for Today, Tomorrow, and Someday")
+    func quickAddWhenCalculatesTargetDay() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let baseDay = try LocalDay(isoString: "2026-11-28")
+        let tomorrowDay = baseDay.adding(days: 1, calendar: calendar)
+
+        #expect(QuickAddWhen.today.targetDay(relativeTo: baseDay, calendar: calendar) == baseDay)
+        #expect(QuickAddWhen.tomorrow.targetDay(relativeTo: baseDay, calendar: calendar) == tomorrowDay)
+        #expect(QuickAddWhen.someday.targetDay(relativeTo: baseDay, calendar: calendar) == nil)
+    }
+
+    @Test("DW-EASE-005 TodayService quickAddTask respects custom effort and rejects invalid effort")
+    @MainActor
+    func quickAddRespectsEffortAndValidation() throws {
+        let container = try DaywellStore.make(inMemory: true)
+        let today = try LocalDay(isoString: "2026-11-28")
+        let energyRepo = SwiftDataEnergyRepository(context: container.mainContext)
+        let taskRepo = SwiftDataTaskRepository(context: container.mainContext)
+        let settingsRepo = SwiftDataSettingsRepository(context: container.mainContext)
+        let todayService = TodayService(
+            energyRepository: energyRepo,
+            taskRepository: taskRepo,
+            settingsRepository: settingsRepo
+        )
+
+        let task = try todayService.quickAddTask(
+            title: "Rest for 10 minutes",
+            priority: .canWait,
+            on: today,
+            effort: 4
+        )
+        #expect(task.title == "Rest for 10 minutes")
+        #expect(task.priority == .canWait)
+        #expect(task.effort == 4)
+        #expect(task.scheduledDay == today)
+
+        #expect(throws: DaywellValidationError.self) {
+            _ = try todayService.quickAddTask(
+                title: "Invalid effort",
+                priority: .optional,
+                on: today,
+                effort: 0
+            )
+        }
+        #expect(throws: DaywellValidationError.self) {
+            _ = try todayService.quickAddTask(
+                title: "Invalid effort",
+                priority: .optional,
+                on: today,
+                effort: 6
+            )
+        }
+    }
 }

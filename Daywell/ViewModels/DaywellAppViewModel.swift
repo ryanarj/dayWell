@@ -356,9 +356,26 @@ final class DaywellAppViewModel {
         inlineEnergyCheckIn?.select(level, source: source)
     }
 
-    func quickAddTask(title: String, priority: TaskPriority) -> Bool {
+    func quickAddTask(
+        title: String,
+        priority: TaskPriority = .optional,
+        when: QuickAddWhen = .today,
+        effort: Int = 2
+    ) -> Bool {
         do {
-            _ = try todayService.quickAddTask(title: title, priority: priority, on: currentDay)
+            if when == .today && effort == 2 {
+                _ = try todayService.quickAddTask(title: title, priority: priority, on: currentDay, effort: effort)
+            } else {
+                let scheduledDay = when.targetDay(relativeTo: currentDay, calendar: calendar)
+                _ = try taskService.createTask(
+                    title: title,
+                    notes: nil,
+                    priority: priority,
+                    effort: effort,
+                    scheduledDay: scheduledDay,
+                    reminderAt: nil
+                )
+            }
             apply(.task)
             return true
         } catch let error as DaywellValidationError {

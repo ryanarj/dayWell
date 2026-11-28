@@ -234,16 +234,18 @@ public final class TodayService {
     public func quickAddTask(
         title: String,
         priority: TaskPriority = .optional,
-        on explicitDay: LocalDay? = nil
+        on explicitDay: LocalDay? = nil,
+        effort: Int = 2
     ) throws -> TaskItemSnapshot {
         let normalizedTitle = try DaywellValidator.normalizeAndValidateTaskTitle(title)
+        try DaywellValidator.validateTaskEffort(effort)
         let currentInstant = now()
         let today = explicitDay ?? LocalDay.today(calendar: calendar, now: currentInstant)
         return try taskRepository.create(
             title: normalizedTitle,
             notes: nil,
             priority: priority,
-            effort: 2,
+            effort: effort,
             scheduledDay: today,
             now: currentInstant
         )
