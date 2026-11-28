@@ -243,4 +243,49 @@ final class DaywellPhase2UITests: XCTestCase {
 
         XCTAssertFalse(app.staticTexts["Pack clinic bag"].waitForExistence(timeout: 2))
     }
+
+    func testDWEASE005QuickAddKeyboardSubmitAndWhenEffortPills() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting-in-memory"]
+        app.launch()
+
+        // 1. Submit on keyboard Done with defaults (Today, Effort 2)
+        let quickAdd = app.buttons["Quick add task"]
+        XCTAssertTrue(quickAdd.waitForExistence(timeout: 5))
+        quickAdd.tap()
+
+        let titleField = app.textFields["Quick add title field"]
+        XCTAssertTrue(titleField.waitForExistence(timeout: 3))
+        titleField.typeText("Keyboard submit task\n")
+
+        // Task should appear on Today with zero extra taps
+        XCTAssertTrue(app.staticTexts["Keyboard submit task"].waitForExistence(timeout: 3))
+
+        // 2. Schedule for Tomorrow with custom effort 4
+        quickAdd.tap()
+        XCTAssertTrue(titleField.waitForExistence(timeout: 3))
+        titleField.typeText("Tomorrow task")
+
+        let tomorrowPill = app.buttons["When option Tomorrow"]
+        XCTAssertTrue(tomorrowPill.waitForExistence(timeout: 3))
+        tomorrowPill.tap()
+
+        let effort4Pill = app.buttons["Effort 4"]
+        XCTAssertTrue(effort4Pill.waitForExistence(timeout: 3))
+        effort4Pill.tap()
+
+        let addToTomorrowButton = app.buttons["Add to tomorrow"]
+        XCTAssertTrue(addToTomorrowButton.waitForExistence(timeout: 3))
+        addToTomorrowButton.tap()
+
+        // It should NOT appear on Today
+        XCTAssertTrue(app.staticTexts["Tomorrow task"].waitForNonExistence(timeout: 2))
+
+        // Switch to Tasks tab to verify it appears in Upcoming
+        let tasksTab = app.tabBars.firstMatch.buttons["Tasks tab"]
+        XCTAssertTrue(tasksTab.waitForExistence(timeout: 3))
+        tasksTab.tap()
+
+        XCTAssertTrue(app.staticTexts["Tomorrow task"].waitForExistence(timeout: 3))
+    }
 }

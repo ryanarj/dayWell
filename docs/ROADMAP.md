@@ -193,7 +193,7 @@ Estimates assume a solo developer working with AI assistance. They are not commi
 | DW-EASE-002 | Direct row actions on Today (menu + context menu) | ✅ Done |
 | DW-EASE-003 | Gentle Undo toast for Move to tomorrow and Skip today | ✅ Done |
 | DW-EASE-004 | Actionable Gentle Day suggestion in effort budget hint | ✅ Done |
-| DW-EASE-005 | Quick Add keyboard submit and optional When/Effort pills | ⏳ Planned |
+| DW-EASE-005 | Quick Add keyboard submit and optional When/Effort pills | ✅ Done |
 | DW-EASE-006 | Reflect multi-line inputs, conditional empty state, and cleaner layout | ⏳ Planned |
 | DW-EASE-007 | Reflect month-browsable calendar | ⏳ Planned |
 | DW-EASE-008 | Prepare checklist-first order, collapsible templates, drag reorder | ⏳ Planned |
